@@ -7,6 +7,10 @@ public sealed class Settings
 {
     public string? WowFolder { get; set; }
     public List<string> Accounts { get; set; } = [];
+    /// <summary>Ids of the teams ticked to sync, from the site's list of the officer's teams.</summary>
+    public List<long> Teams { get; set; } = [];
+    /// <summary>The site stopped accepting the device key, so linking is offered again with a note why.</summary>
+    public bool KeyRefused { get; set; }
     /// <summary>Off by default: Sync is a window first. On, it starts quietly with only the tray icon.</summary>
     public bool StartInTray { get; set; }
     /// <summary>The "still running in the tray" note shows once, the first time the window closes.</summary>
@@ -22,6 +26,7 @@ public sealed class Settings
         {
             var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path)) ?? new();
             settings.Accounts ??= [];
+            settings.Teams ??= [];
             return settings;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)

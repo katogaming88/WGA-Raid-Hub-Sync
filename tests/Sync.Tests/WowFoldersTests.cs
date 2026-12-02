@@ -105,10 +105,10 @@ public sealed class WowFoldersTests : IDisposable
     [Fact]
     public void NeedsALookNamesWhatIsMissing()
     {
-        Assert.Single(TrayApp.NeedsALook(@"C:\wow", @"C:\wow", accountsTicked: 1));
-        Assert.Contains("No game accounts ticked", TrayApp.NeedsALook(@"C:\wow", @"C:\wow", 0)[1]);
-        Assert.Contains("wasn't found", TrayApp.NeedsALook(null, null, 0)[1]);
-        Assert.Contains(@"isn't there: D:\wow", TrayApp.NeedsALook(null, @"D:\wow", 3)[1]);
+        Assert.Empty(TrayApp.NeedsALook(@"C:\wow", @"C:\wow", accountsTicked: 1));
+        Assert.Contains("No game accounts ticked", TrayApp.NeedsALook(@"C:\wow", @"C:\wow", 0)[0]);
+        Assert.Contains("wasn't found", TrayApp.NeedsALook(null, null, 0)[0]);
+        Assert.Contains(@"isn't there: D:\wow", TrayApp.NeedsALook(null, @"D:\wow", 3)[0]);
     }
 
     [Fact]
