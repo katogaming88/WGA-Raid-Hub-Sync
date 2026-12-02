@@ -13,6 +13,9 @@ internal readonly record struct LinkResult(string? Key, string? Error);
 /// <summary>Teams on success; Refused when the site no longer accepts the key; both empty when the site can't be reached.</summary>
 internal readonly record struct TeamsResult(IReadOnlyList<Team>? Teams, bool Refused);
 
+/// <summary>The export on success; otherwise "unlinked" (the site no longer accepts the key), "forbidden" (not this team's loot council) or "unreachable".</summary>
+internal readonly record struct ExportResult(JsonElement? Export, string? Failure);
+
 /// <summary>The site's `sync` Edge Function (WGA-Raid-Hub #1452). Never logs the key or the code.</summary>
 internal sealed class SyncApi(HttpClient http, string url)
 {
@@ -29,6 +32,26 @@ internal sealed class SyncApi(HttpClient http, string url)
             if (response.IsSuccessStatusCode && body.TryGetProperty("key", out var key) && key.GetString() is { Length: > 0 } k)
                 return new(k, null);
             return new(null, body.TryGetProperty("error", out var e) ? e.GetString() : "unreachable");
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException or NotSupportedException)
+        {
+            return new(null, "unreachable");
+        }
+    }
+
+    /// <summary>A team's priority data (WGA-Raid-Hub #1996): both tracks, a format version and when it was written.</summary>
+    public async Task<ExportResult> ExportAsync(string key, long teamId, CancellationToken ct)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(new { action = "export", teamId }) };
+            request.Headers.Add("X-Sync-Key", key);
+            using var response = await http.SendAsync(request, ct);
+            if (response.StatusCode == HttpStatusCode.Unauthorized) return new(null, "unlinked");
+            if (response.StatusCode == HttpStatusCode.Forbidden) return new(null, "forbidden");
+            if (!response.IsSuccessStatusCode) return new(null, "unreachable");
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            return body.ValueKind == JsonValueKind.Object ? new(body, null) : new(null, "unreachable");
         }
         catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException or NotSupportedException)
         {
