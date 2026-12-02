@@ -28,11 +28,18 @@ internal static partial class DataAddon
     private const string HeaderStart = "-- WGA Raid Hub Sync data file: revision ";
     private const string BeginData = "-- begin data";
     private const string EndData = "-- end data";
+    // The main addon shows how old its last import is (yellow after a day, a red warning after three). An unchanged
+    // file would never be re-imported, so the age would grow although the data is current: a file older than this is
+    // rewritten with a new time even when the data is the same (Kat, 2026-12-02).
+    private static readonly long RefreshAfterSeconds = (long)TimeSpan.FromHours(12).TotalSeconds;
     // ponytail: used only when the main addon's own .toc can't be read; update with the main addon's TOC each patch.
     private const string DefaultInterface = "120100, 120105, 120107";
 
     [GeneratedRegex(@"^-- WGA Raid Hub Sync data file: revision (\d+) hash ([0-9a-f]{64})$")]
     private static partial Regex HeaderPattern();
+
+    [GeneratedRegex(@"^generatedAt = (\d+),$", RegexOptions.Multiline)]
+    private static partial Regex GeneratedAtPattern();
 
     [GeneratedRegex(@"^## Interface:\s*([0-9][0-9, ]*)\s*$", RegexOptions.Multiline)]
     private static partial Regex InterfacePattern();
@@ -169,7 +176,7 @@ internal static partial class DataAddon
 
             var wantedToc = TocText(interfaceLine);
             var revision = existing is { Revision: var r } ? r + 1 : 1;
-            if (existing is { Intact: true } e && e.Hash == hash && toc == wantedToc)
+            if (existing is { Intact: true } e && e.Hash == hash && toc == wantedToc && generatedAt - e.GeneratedAt < RefreshAfterSeconds)
                 return new(DataWrite.Unchanged, e.Revision);
 
             Directory.CreateDirectory(dir);
@@ -195,7 +202,7 @@ internal static partial class DataAddon
         "## Notes: Priority data written by WGA Raid Hub Sync. Do not edit; Sync replaces it.\n" +
         $"## Author: WGA Raid Hub Sync\n{TocMarker}\n\n{LuaName}\n";
 
-    private readonly record struct OurLua(int Revision, string Hash, bool Intact);
+    private readonly record struct OurLua(int Revision, string Hash, bool Intact, long GeneratedAt);
 
     /// <summary>Null when the file doesn't start with Sync's header. Intact is false when the data under it was edited.</summary>
     private static OurLua? ReadOurLua(string path)
@@ -208,7 +215,8 @@ internal static partial class DataAddon
         var begin = text.IndexOf(BeginData + "\n", StringComparison.Ordinal);
         var end = text.LastIndexOf("\n" + EndData, StringComparison.Ordinal);
         var intact = begin >= 0 && end > begin && Sha256(text[(begin + BeginData.Length + 1)..end]) == hash;
-        return new(revision, hash, intact);
+        var at = GeneratedAtPattern().Match(text);
+        return new(revision, hash, intact, at.Success && long.TryParse(at.Groups[1].Value, out var seconds) ? seconds : 0);
     }
 
     /// <summary>The main addon's own supported game versions, so this one never loads as "out of date" before it does.</summary>

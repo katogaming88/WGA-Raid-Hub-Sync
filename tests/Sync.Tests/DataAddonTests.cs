@@ -105,6 +105,28 @@ public sealed class DataAddonTests : IDisposable
     }
 
     [Fact]
+    public void UnchangedDataIsRefreshedOnceTheFileIsHalfADayOldSoTheGamesAgeStaysHonest()
+    {
+        DataAddon.Write(AddOns, Export(writtenAt: "2026-12-02T20:00:00+00:00"));
+        // Just under 12 hours later: nothing to do.
+        Assert.Equal(DataWrite.Unchanged, DataAddon.Write(AddOns, Export(writtenAt: "2026-12-03T07:59:00+00:00")).Outcome);
+        // 12 hours later, same data: rewritten with the new time and the next revision.
+        var result = DataAddon.Write(AddOns, Export(writtenAt: "2026-12-03T08:00:00+00:00"));
+        Assert.Equal(new DataWriteResult(DataWrite.Written, 2), result);
+        var lua = File.ReadAllText(Lua);
+        Assert.Contains($"generatedAt = {DateTimeOffset.Parse("2026-12-03T08:00:00Z").ToUnixTimeSeconds()},", lua);
+        // The refresh restarts the clock.
+        Assert.Equal(DataWrite.Unchanged, DataAddon.Write(AddOns, Export(writtenAt: "2026-12-03T09:00:00+00:00")).Outcome);
+    }
+
+    [Fact]
+    public void ASiteClockThatRunsBackwardsDoesNotRefresh()
+    {
+        DataAddon.Write(AddOns, Export(writtenAt: "2026-12-02T20:00:00+00:00"));
+        Assert.Equal(DataWrite.Unchanged, DataAddon.Write(AddOns, Export(writtenAt: "2026-12-01T20:00:00+00:00")).Outcome);
+    }
+
+    [Fact]
     public void ChangedDataIsWrittenAgainWithTheNextRevision()
     {
         DataAddon.Write(AddOns, Export());

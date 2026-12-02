@@ -46,8 +46,9 @@ export and running `/rcpl import`. It checks on start, when you change the
 pick, every 30 minutes, and when you press Write it now. It only ever
 overwrites a file it wrote itself (each carries a marker, and the data file
 a revision and a hash), writes to a temporary file and swaps it in, does
-nothing when the data hasn't changed, and keeps the last good copy when
-Raid Hub can't be reached. The Uploads page shows what the last check did.
+nothing when the data hasn't changed (except to refresh the file's time once
+it is 12 hours old, so the game's "priority data is N days old" note stays
+honest), and keeps the last good copy when Raid Hub can't be reached. The Uploads page shows what the last check did.
 
 ## Building
 
