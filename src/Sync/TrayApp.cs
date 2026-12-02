@@ -78,7 +78,7 @@ public sealed class TrayApp : ApplicationContext
         // With nothing found, the saved folder and ticks are kept: the drive may just not be connected yet.
         if (!Settings.StartInTray) OpenWindow();
         else if (Folder is null)
-            Note("Couldn't find World of Warcraft. Click this icon to open Sync and choose its folder.");
+            Note("Couldn't find World of Warcraft. Open Sync from this icon and choose its folder.");
 
         // Asking the site now is how a refused key shows up without the officer opening Teams.
         priorityTimer.Tick += (_, _) => _ = WritePriorityAsync();
@@ -98,7 +98,7 @@ public sealed class TrayApp : ApplicationContext
         Changed?.Invoke();
         if (Settings.TrySave(Settings.DefaultPath) || warnedSaveFailed) return;
         warnedSaveFailed = true;
-        Note("Couldn't save your choices. They work until Sync closes, then need picking again.", ToolTipIcon.Warning);
+        Note("Couldn't save your settings. They'll reset when Sync closes.", ToolTipIcon.Warning);
     }
 
     /// <summary>What still stands between the officer and a working sync, most important first.</summary>
@@ -108,23 +108,23 @@ public sealed class TrayApp : ApplicationContext
         List<string> items = [];
         if (!linked)
             items.Add(keyRefused
-                ? "Raid Hub no longer accepts this computer: it was unlinked, or you're no longer on a loot council. Link it again."
-                : "Not linked to Raid Hub yet. Press Link to Raid Hub above.");
+                ? "Raid Hub signed this computer out. It was unlinked, or you left the loot council. Link it again."
+                : "Link to Raid Hub to get started.");
         else if (teamsTicked == 0)
-            items.Add("No teams ticked. Tick the ones to sync under Teams.");
+            items.Add("No teams ticked. Pick them on Teams.");
         if (folder is null)
             items.Add(savedFolder is not null
-                ? $"The game folder isn't there: {savedFolder}. Connect its drive, or choose another."
-                : "World of Warcraft wasn't found. Choose its folder under Game accounts.");
+                ? $"Can't find the game folder ({savedFolder}). Plug in its drive or choose another."
+                : "Couldn't find World of Warcraft. Choose its folder on Game accounts.");
         else if (accountsTicked == 0)
-            items.Add("No game accounts ticked. Tick the ones to sync under Game accounts.");
+            items.Add("No game accounts ticked. Pick them on Game accounts.");
         return items;
     }
 
     /// <summary>The one-line status in the tray menu and at the top of Overview.</summary>
     public string Status =>
-        Linking ? "Waiting for you to approve in the browser"
-        : !IsLinked ? (Settings.KeyRefused ? "Raid Hub refused this link: link again" : "Not linked to Raid Hub")
+        Linking ? "Waiting for approval in your browser"
+        : !IsLinked ? (Settings.KeyRefused ? "Signed out of Raid Hub" : "Not linked to Raid Hub")
         : Folder is null ? "Game folder not found"
         : "Linked to Raid Hub";
 
@@ -160,16 +160,16 @@ public sealed class TrayApp : ApplicationContext
                     Settings.KeyRefused = false;
                     Save();
                 }
-                else LinkNote = "Linked, but Sync couldn't store the key on this computer. Try again.";
+                else LinkNote = "Linked, but the key couldn't be saved on this computer. Try again.";
             }
         }
         catch (OperationCanceledException)
         {
-            LinkNote = "Link cancelled, or no answer came from the browser. Try again.";
+            LinkNote = "Link timed out or was cancelled.";
         }
         catch (Exception e) when (e is Win32Exception or SocketException)
         {
-            LinkNote = "Couldn't open your browser to link. Try again.";
+            LinkNote = "Couldn't open your browser.";
         }
         finally
         {
@@ -187,9 +187,9 @@ public sealed class TrayApp : ApplicationContext
 
     internal static string LinkFailure(string? error) => error switch
     {
-        "expired" => "That approval expired or was already used. Try again.",
-        "wrong_secret" => "The approval didn't match this link attempt. Try again.",
-        _ => "Couldn't reach Raid Hub. Check your internet and try again.",
+        "expired" => "That approval expired. Try again.",
+        "wrong_secret" => "Linking failed. Try again.",
+        _ => "Couldn't reach Raid Hub. Check your connection.",
     };
 
     public void CancelLink() => linking?.Cancel();
@@ -276,8 +276,8 @@ public sealed class TrayApp : ApplicationContext
     {
         var used = key;
         if (used is null || writingPriority) return;
-        if (PriorityTeamId is not { } team) { SayPriority("Tick a team under Teams to put its priority data in the game."); return; }
-        if (Folder is null) { SayPriority("Sync can't find World of Warcraft, so it can't write the priority data. Choose its folder under Game accounts."); return; }
+        if (PriorityTeamId is not { } team) { SayPriority("Tick a team on Teams to put its priority in the game."); return; }
+        if (Folder is null) { SayPriority("Can't find World of Warcraft. Choose its folder on Game accounts."); return; }
         var name = Teams?.FirstOrDefault(t => t.Id == team)?.Name ?? "the team";
 
         writingPriority = true;
@@ -295,8 +295,8 @@ public sealed class TrayApp : ApplicationContext
             }
             note = result.Failure switch
             {
-                "forbidden" => $"Raid Hub no longer lets this computer read the priority data for {name}. Pick another team, or ask for loot council access.",
-                not null => "Couldn't reach Raid Hub. The game keeps the priority data it already has.",
+                "forbidden" => $"Raid Hub won't give this computer the priority for {name} anymore. Pick another team, or ask for loot council access.",
+                not null => "Couldn't reach Raid Hub. The game keeps what it has.",
                 _ => Describe(DataAddon.Write(Path.Combine(Folder, "Interface", "AddOns"), result.Export!.Value), name),
             };
         }
@@ -316,11 +316,11 @@ public sealed class TrayApp : ApplicationContext
 
     internal static string Describe(DataWriteResult result, string team) => result.Outcome switch
     {
-        DataWrite.Written => $"Priority data for {team} is written for the game (revision {result.Revision}). The game reads it at your next login or /reload.",
-        DataWrite.Unchanged => $"Priority data for {team} in the game is already up to date (revision {result.Revision}).",
-        DataWrite.Foreign => $"Sync left {result.Detail} alone: it wasn't written by Sync. Move or delete it, and Sync will write the priority data.",
-        DataWrite.UnknownFormat => "Raid Hub's priority data is in a newer format than this Sync understands. Update Sync.",
-        _ => $"Couldn't write the priority data into the game ({result.Detail}). The game keeps what it already has.",
+        DataWrite.Written => $"Wrote priority for {team} (revision {result.Revision}). It loads at your next login or /reload.",
+        DataWrite.Unchanged => $"Priority for {team} is already up to date (revision {result.Revision}).",
+        DataWrite.Foreign => $"Left {result.Detail} alone because Sync didn't write it. Move or delete it to let Sync write priority.",
+        DataWrite.UnknownFormat => "Raid Hub sent priority in a format this Sync doesn't know. Update Sync.",
+        _ => $"Couldn't write priority ({result.Detail}). The game keeps what it has.",
     };
 
     /// <summary>The game accounts in the folder, or null when it can't be read.</summary>
@@ -353,7 +353,7 @@ public sealed class TrayApp : ApplicationContext
             if (Settings.TrayNoteShown) return;
             Settings.TrayNoteShown = true;
             Save();
-            Note("Sync is still running. Open it again from this icon (it may be under the ^ arrow).");
+            Note("Still running. Open it from the tray icon (it may be under the ^ arrow).");
         };
         window.Show();
     }
@@ -383,8 +383,8 @@ public sealed class TrayApp : ApplicationContext
         if (retail is null)
         {
             MessageBox.Show(owner,
-                "That isn't a World of Warcraft folder. Choose the folder with Wow.exe in it " +
-                "(usually World of Warcraft\\_retail_). Shortcuts and links to other folders aren't accepted.",
+                "That isn't a World of Warcraft folder. Choose the one with Wow.exe in it " +
+                "(usually World of Warcraft\\_retail_). Shortcuts aren't accepted.",
                 "WGA Raid Hub Sync", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }

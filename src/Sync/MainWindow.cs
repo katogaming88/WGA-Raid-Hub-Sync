@@ -110,7 +110,7 @@ public sealed class MainWindow : Form
             case "Teams": Teams(); break;
             case "Game accounts": GameAccounts(); break;
             case "Uploads": Uploads(); break;
-            case "Activity": Line("Nothing yet. Every sync Sync runs is listed here, newest first."); break;
+            case "Activity": Line("Nothing yet."); break;
             case "Settings": SettingsPage(); break;
         }
         body.Controls.OfType<ButtonBase>().FirstOrDefault(c => c.Text == focused)?.Focus();
@@ -189,11 +189,12 @@ public sealed class MainWindow : Form
         body.Controls.Add(stats);
         body.Controls.Add(Rule());
 
-        Line("Needs a look", Theme.Strong, top: 16);
         // Unread teams (still loading, or the site was unreachable) aren't counted as "none ticked".
-        foreach (var item in TrayApp.NeedsALook(app.Folder, app.Settings.WowFolder, ticked,
-            app.IsLinked || app.Linking, app.Settings.KeyRefused, app.TeamsTicked ?? 1))
-            Line(item, color: t.EmberText);
+        var needs = TrayApp.NeedsALook(app.Folder, app.Settings.WowFolder, ticked,
+            app.IsLinked || app.Linking, app.Settings.KeyRefused, app.TeamsTicked ?? 1);
+        if (needs.Count == 0) return; // Nothing to flag: no heading over an empty list.
+        Line("Needs a look", Theme.Strong, top: 16);
+        foreach (var item in needs) Line(item, color: t.EmberText);
     }
 
     private void Teams()
@@ -201,8 +202,8 @@ public sealed class MainWindow : Form
         if (!app.IsLinked)
         {
             Line(app.Settings.KeyRefused
-                ? "Raid Hub no longer accepts this computer. Link it again from Overview."
-                : "Link Sync to Raid Hub on Overview. Your teams show here once it's linked.");
+                ? "Raid Hub signed this computer out. Link it again from Overview."
+                : "Link to Raid Hub first (Overview).");
             return;
         }
         // Read fresh each time the page opens. Render runs again as this reads, so it asks only once.
@@ -210,7 +211,7 @@ public sealed class MainWindow : Form
 
         if (app.Teams is { Count: > 0 } teams)
         {
-            Line("Sync these teams:", Theme.Strong);
+            Line("Teams to sync", Theme.Strong);
             foreach (var team in teams)
             {
                 var box = new CheckBox
@@ -222,14 +223,14 @@ public sealed class MainWindow : Form
                 body.Controls.Add(box);
             }
         }
-        else if (app.TeamsLoading) Line("Reading your teams from Raid Hub...", color: t.TextMuted);
-        else if (app.TeamsFailed) Line("Couldn't reach Raid Hub to read your teams.", color: t.EmberText);
+        else if (app.TeamsLoading) Line("Loading your teams...", color: t.TextMuted);
+        else if (app.TeamsFailed) Line("Couldn't load your teams. Check your connection.", color: t.EmberText);
         else if (app.Teams is not null) Line("You're not on the loot council of any team.");
 
         PriorityPick();
 
         if (app.TeamsFailed && app.Teams is not null)
-            Line("Couldn't reach Raid Hub to refresh. This is the list from earlier.", color: t.EmberText, top: 8);
+            Line("Couldn't refresh. Showing the last list.", color: t.EmberText, top: 8);
         if (!app.TeamsLoading) LinkButton("Refresh", () => _ = app.RefreshTeamsAsync(), top: 16);
     }
 
@@ -254,9 +255,9 @@ public sealed class MainWindow : Form
 
         body.Controls.Add(Rule());
         var accounts = app.Accounts();
-        Line(accounts is null ? "Can't read this folder's game accounts."
-            : accounts.Count == 0 ? "No game accounts yet: log into the game once."
-            : "Sync these game accounts:", Theme.Strong, top: 16);
+        Line(accounts is null ? "Can't read the game accounts in this folder."
+            : accounts.Count == 0 ? "No game accounts yet. Log into the game once."
+            : "Game accounts to sync", Theme.Strong, top: 16);
         foreach (var account in accounts ?? [])
         {
             var box = new CheckBox
@@ -285,8 +286,8 @@ public sealed class MainWindow : Form
         if (ticked.Count == 0) return;
         body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
         body.Controls.Add(Rule());
-        Line("Priority data in the game", Theme.Strong, top: 16);
-        Line("The game holds one team's priority data at a time. Sync writes it as an addon the game reads at your next login or /reload.", color: t.TextMuted);
+        Line("Priority in the game", Theme.Strong, top: 16);
+        Line("The game holds one team's priority at a time. It loads at your next login or /reload.", color: t.TextMuted);
         if (ticked.Count == 1) Line(ticked[0].Name);
         else
         {
@@ -301,17 +302,24 @@ public sealed class MainWindow : Form
                 body.Controls.Add(radio);
             }
         }
-        LinkButton("Write it now", () => _ = app.WritePriorityAsync(), top: 8);
+        LinkButton("Write now", () => _ = app.WritePriorityAsync(), top: 8);
     }
 
     private void Uploads()
     {
-        Line("Priority data in the game", Theme.Strong);
-        Line(app.PriorityNote ?? (app.IsLinked ? "Not written yet." : "Link Sync to Raid Hub on Overview first."));
-        if (app.PriorityAt is { } at) Line($"Last checked {at:g}.", color: t.TextMuted);
+        Line("Priority in the game", Theme.Strong);
+        Line(app.PriorityNote ?? (app.IsLinked ? "Not written yet." : "Link to Raid Hub first (Overview)."));
+        if (app.PriorityAt is { } at) Line(When(at), color: t.TextMuted);
         body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
         body.Controls.Add(Rule());
         Line("The addon's saved data and the loot history show here too, with when each last ran and whether it worked.", color: t.TextMuted, top: 16);
+    }
+
+    /// <summary>"12:18 PM" for today, "Dec 1, 12:18 PM" for any other day.</summary>
+    internal static string When(DateTime utc)
+    {
+        var local = utc.ToLocalTime();
+        return local.Date == DateTime.Today ? local.ToString("h:mm tt") : local.ToString("MMM d, h:mm tt");
     }
 
     // The game folder is chosen on Game accounts. Check for updates and What's new come with the
@@ -321,7 +329,7 @@ public sealed class MainWindow : Form
         if (app.IsLinked)
         {
             Line("Linked to Raid Hub.", Theme.Strong);
-            Line("Unlink forgets this computer's key. To also remove it from your list of linked devices, unlink it on your Raid Hub profile.", color: t.TextMuted);
+            Line("Unlink removes the key from this computer. Remove the device on your Raid Hub profile too.", color: t.TextMuted);
             LinkButton("Unlink", app.Unlink);
             body.Controls.Add(Rule());
         }
@@ -331,7 +339,7 @@ public sealed class MainWindow : Form
             app.Settings.StartInTray = on;
             app.Save();
         });
-        Line("Sync starts with only its tray icon. Click the icon to open this window.", color: t.TextMuted);
+        Line("Starts in the tray. Click its icon to open this window.", color: t.TextMuted);
         body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
         body.Controls.Add(Rule());
 

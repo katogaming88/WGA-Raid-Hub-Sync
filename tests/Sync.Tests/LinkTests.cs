@@ -206,7 +206,7 @@ public sealed class LinkTests : IDisposable
     [Fact]
     public void NeedsALookLeadsWithLinkingThenTeams()
     {
-        Assert.Contains("Not linked", TrayApp.NeedsALook(@"C:\wow", @"C:\wow", 1, linked: false)[0]);
+        Assert.Contains("Link to Raid Hub", TrayApp.NeedsALook(@"C:\wow", @"C:\wow", 1, linked: false)[0]);
         Assert.Contains("Link it again", TrayApp.NeedsALook(@"C:\wow", @"C:\wow", 1, linked: false, keyRefused: true)[0]);
         Assert.Contains("No teams ticked", TrayApp.NeedsALook(@"C:\wow", @"C:\wow", 1, linked: true, teamsTicked: 0)[0]);
         Assert.Empty(TrayApp.NeedsALook(@"C:\wow", @"C:\wow", 1, linked: true, teamsTicked: 2));
@@ -216,7 +216,7 @@ public sealed class LinkTests : IDisposable
     public void LinkFailuresReadInPlainWords()
     {
         Assert.Contains("expired", TrayApp.LinkFailure("expired"));
-        Assert.Contains("didn't match", TrayApp.LinkFailure("wrong_secret"));
+        Assert.Contains("Linking failed", TrayApp.LinkFailure("wrong_secret"));
         Assert.Contains("Couldn't reach", TrayApp.LinkFailure("unreachable"));
         Assert.Contains("Couldn't reach", TrayApp.LinkFailure(null));
     }
