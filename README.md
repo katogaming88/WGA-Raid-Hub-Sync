@@ -50,6 +50,16 @@ nothing when the data hasn't changed (except to refresh the file's time once
 it is 12 hours old, so the game's "priority data is N days old" note stays
 honest), and keeps the last good copy when Raid Hub can't be reached. The Uploads page shows what the last check did.
 
+**Saved data from the game.** For each game account you tick, Sync watches
+the addon's saved file (`WTF\Account\<account>\SavedVariables`). The game
+writes it when you log out or `/reload`; once it has stopped changing for ten
+seconds, Sync reads it and sends the characters in it to Raid Hub (your own,
+and the copies guildmates shared with you). If Raid Hub can't be reached the
+file stays where it is and Sync tries again after a minute, two, five, then
+every fifteen. A file that is too big to send waits for the game to save it
+again. Sync only reads the file; it never changes it. The Uploads page shows
+what the last check did for each account.
+
 ## Building
 
 Needs Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
