@@ -29,8 +29,14 @@ Activity) and keeps running in the tray when you close it; Quit from the tray
 icon closes it for good. It finds your World of Warcraft folder (or lets you
 choose it), and lists each game account with its characters so you can tick
 which ones to sync. The Settings page, at the foot of the sidebar, sets whether Sync starts with Windows
-and whether it starts minimized to the tray. Linking to a Raid Hub account
-waits on the site's link page, which comes after the new site goes live.
+and whether it starts minimized to the tray.
+
+**Link to Raid Hub** (on Overview) opens the site's link page in your browser.
+Press Approve there and Sync keeps a device key for this computer, encrypted
+with Windows' own protection in `device.key` beside `settings.json`. Teams
+lists the teams where you're on the loot council, read fresh from the site, so
+you can tick which to sync. Unlink (under Settings) forgets the key; if the
+site stops accepting it, Sync says so and offers to link again.
 
 ## Building
 
@@ -43,6 +49,11 @@ dotnet run --project src/Sync
 ```
 
 Sync keeps what you picked in `%LOCALAPPDATA%\WGA Raid Hub Sync\settings.json`.
+
+To try linking against a local Raid Hub, set `WGA_SYNC_SITE_URL` (the new
+app, for example `http://localhost:5174`) and `WGA_SYNC_API_URL` (the `sync`
+function, for example `http://127.0.0.1:54321/functions/v1/sync`) before
+`dotnet run`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for branches, pull requests and
 releases.

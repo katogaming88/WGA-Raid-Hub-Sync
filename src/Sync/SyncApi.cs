@@ -1,0 +1,59 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace Sync;
+
+/// <summary>A team where the linked account is on the loot council.</summary>
+public sealed record Team(long Id, string Name);
+
+/// <summary>Key set on success; otherwise the site's reason ("expired", "wrong_secret") or "unreachable".</summary>
+internal readonly record struct LinkResult(string? Key, string? Error);
+
+/// <summary>Teams on success; Refused when the site no longer accepts the key; both empty when the site can't be reached.</summary>
+internal readonly record struct TeamsResult(IReadOnlyList<Team>? Teams, bool Refused);
+
+/// <summary>The site's `sync` Edge Function (WGA-Raid-Hub #1452). Never logs the key or the code.</summary>
+internal sealed class SyncApi(HttpClient http, string url)
+{
+    // Overridable so a developer can point Sync at the local stack.
+    public static string DefaultUrl => Environment.GetEnvironmentVariable("WGA_SYNC_API_URL")
+        ?? "https://kxgjqnpwfklbgrxdgmmv.supabase.co/functions/v1/sync";
+
+    public async Task<LinkResult> LinkAsync(string code, string verifier, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await http.PostAsJsonAsync(url, new { action = "link", code, verifier }, ct);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            if (response.IsSuccessStatusCode && body.TryGetProperty("key", out var key) && key.GetString() is { Length: > 0 } k)
+                return new(k, null);
+            return new(null, body.TryGetProperty("error", out var e) ? e.GetString() : "unreachable");
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException or NotSupportedException)
+        {
+            return new(null, "unreachable");
+        }
+    }
+
+    public async Task<TeamsResult> TeamsAsync(string key, CancellationToken ct)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(new { action = "teams" }) };
+            request.Headers.Add("X-Sync-Key", key);
+            using var response = await http.SendAsync(request, ct);
+            if (response.StatusCode == HttpStatusCode.Unauthorized) return new(null, Refused: true);
+            if (!response.IsSuccessStatusCode) return new(null, false);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            var teams = body.GetProperty("teams").EnumerateArray()
+                .Select(t => new Team(t.GetProperty("id").GetInt64(), t.GetProperty("name").GetString() ?? ""))
+                .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            return new(teams, false);
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or KeyNotFoundException or InvalidOperationException or TaskCanceledException or NotSupportedException)
+        {
+            return new(null, false);
+        }
+    }
+}

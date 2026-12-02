@@ -1,3 +1,6 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Net.Sockets;
 using Microsoft.Win32;
 
 namespace Sync;
@@ -9,6 +12,9 @@ namespace Sync;
 public sealed class TrayApp : ApplicationContext
 {
     public const string SiteUrl = "https://katogaming88.github.io/WGA-Raid-Hub/";
+    // The new app's link page lives here until cutover; switch to https://wgaraidhub.com then.
+    // Overridable so a developer can point Sync at a local site.
+    private static string AppUrl => Environment.GetEnvironmentVariable("WGA_SYNC_SITE_URL") ?? "https://wga-raid-hub-app.pages.dev";
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunValue = "WGA Raid Hub Sync";
 
@@ -19,6 +25,19 @@ public sealed class TrayApp : ApplicationContext
     /// <summary>The game folder in use this session; null while the saved one isn't there.</summary>
     public string? Folder { get; private set; }
     private bool warnedSaveFailed;
+
+    private readonly SyncApi api = new(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, SyncApi.DefaultUrl);
+    private string? key = DeviceKey.Load(DeviceKey.DefaultPath);
+    private CancellationTokenSource? linking;
+    /// <summary>Why the last link attempt didn't finish, shown on Overview until the next one.</summary>
+    public string? LinkNote { get; private set; }
+    public bool IsLinked => key is not null;
+    public bool Linking => linking is not null;
+
+    /// <summary>The teams the site lists for this account, read fresh; null until read.</summary>
+    public IReadOnlyList<Team>? Teams { get; private set; }
+    public bool TeamsLoading { get; private set; }
+    public bool TeamsFailed { get; private set; }
 
     /// <summary>A pick changed: the window redraws what it shows.</summary>
     public event Action? Changed;
@@ -39,6 +58,7 @@ public sealed class TrayApp : ApplicationContext
         };
         tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) OpenWindow(); };
 
+        Settings.KeyRefused &= key is null; // A key that loads again clears the "refused" note.
         Folder = WowFolders.Normalize(Settings.WowFolder) ?? WowFolders.FindRetail();
         if (Folder is not null && !SameFolder(Folder, Settings.WowFolder))
         {
@@ -52,6 +72,9 @@ public sealed class TrayApp : ApplicationContext
         if (!Settings.StartInTray) OpenWindow();
         else if (Folder is null)
             Note("Couldn't find World of Warcraft. Click this icon to open Sync and choose its folder.");
+
+        // Asking the site now is how a refused key shows up without the officer opening Teams.
+        if (IsLinked) _ = RefreshTeamsAsync();
     }
 
     // Windows paths ignore letter case: D:\WoW and d:\wow are one folder.
@@ -70,10 +93,16 @@ public sealed class TrayApp : ApplicationContext
     }
 
     /// <summary>What still stands between the officer and a working sync, most important first.</summary>
-    internal static List<string> NeedsALook(string? folder, string? savedFolder, int accountsTicked)
+    internal static List<string> NeedsALook(string? folder, string? savedFolder, int accountsTicked,
+        bool linked = true, bool keyRefused = false, int teamsTicked = 1)
     {
-        // Linking waits on the site's link page (sync #1); every install shows it until then.
-        List<string> items = ["Not linked to Raid Hub yet. Linking opens once the new site is live."];
+        List<string> items = [];
+        if (!linked)
+            items.Add(keyRefused
+                ? "Raid Hub no longer accepts this computer: it was unlinked, or you're no longer on a loot council. Link it again."
+                : "Not linked to Raid Hub yet. Press Link to Raid Hub above.");
+        else if (teamsTicked == 0)
+            items.Add("No teams ticked. Tick the ones to sync under Teams.");
         if (folder is null)
             items.Add(savedFolder is not null
                 ? $"The game folder isn't there: {savedFolder}. Connect its drive, or choose another."
@@ -85,7 +114,117 @@ public sealed class TrayApp : ApplicationContext
 
     /// <summary>The one-line status in the tray menu and at the top of Overview.</summary>
     public string Status =>
-        Folder is null ? "Game folder not found" : "Not linked to Raid Hub yet";
+        Linking ? "Waiting for you to approve in the browser"
+        : !IsLinked ? (Settings.KeyRefused ? "Raid Hub refused this link: link again" : "Not linked to Raid Hub")
+        : Folder is null ? "Game folder not found"
+        : "Linked to Raid Hub";
+
+    /// <summary>How many ticked teams the site still lists. Null until the list is read.</summary>
+    public int? TeamsTicked => Teams?.Count(t => Settings.Teams.Contains(t.Id));
+
+    /// <summary>
+    /// Opens the site's link page, waits for its one-time code on this PC, and swaps it for a device key.
+    /// Cancel on the page, Cancel here, or ten minutes without an answer each end it with a note.
+    /// </summary>
+    public async Task LinkAsync()
+    {
+        if (Linking) return;
+        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        linking = cts;
+        LinkNote = null;
+        Changed?.Invoke();
+        try
+        {
+            using var catcher = new LoopbackCatcher();
+            var verifier = Link.NewVerifier();
+            var url = Link.PageUrl(AppUrl, Environment.MachineName, "Windows", Link.Challenge(verifier), catcher.Port);
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            var answer = await catcher.WaitAsync(cts.Token);
+            if (answer.Code is null) LinkNote = "Link cancelled.";
+            else
+            {
+                var result = await api.LinkAsync(answer.Code, verifier, cts.Token);
+                if (result.Key is null) LinkNote = LinkFailure(result.Error);
+                else if (DeviceKey.TrySave(DeviceKey.DefaultPath, result.Key))
+                {
+                    key = result.Key;
+                    Settings.KeyRefused = false;
+                    Save();
+                }
+                else LinkNote = "Linked, but Sync couldn't store the key on this computer. Try again.";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            LinkNote = "Link cancelled, or no answer came from the browser. Try again.";
+        }
+        catch (Exception e) when (e is Win32Exception or SocketException)
+        {
+            LinkNote = "Couldn't open your browser to link. Try again.";
+        }
+        finally
+        {
+            linking = null;
+        }
+        if (IsLinked) await RefreshTeamsAsync();
+        else Changed?.Invoke();
+    }
+
+    internal static string LinkFailure(string? error) => error switch
+    {
+        "expired" => "That approval expired or was already used. Try again.",
+        "wrong_secret" => "The approval didn't match this link attempt. Try again.",
+        _ => "Couldn't reach Raid Hub. Check your internet and try again.",
+    };
+
+    public void CancelLink() => linking?.Cancel();
+
+    /// <summary>Forgets the key here. The device stays listed on the officer's profile until unlinked there too.</summary>
+    public void Unlink()
+    {
+        Forget();
+        Settings.KeyRefused = false;
+        Save();
+    }
+
+    private void Forget()
+    {
+        DeviceKey.Delete(DeviceKey.DefaultPath);
+        key = null;
+        Teams = null;
+        LinkNote = null;
+        Settings.Teams.Clear();
+    }
+
+    /// <summary>Reads the teams fresh. A refused key means unlinked or demoted: it's dropped and linking offered again.</summary>
+    public async Task RefreshTeamsAsync()
+    {
+        if (key is null || TeamsLoading) return;
+        TeamsLoading = true;
+        TeamsFailed = false;
+        Changed?.Invoke();
+        var result = await api.TeamsAsync(key, CancellationToken.None);
+        TeamsLoading = false;
+        if (result.Refused)
+        {
+            Forget();
+            Settings.KeyRefused = true;
+            Save();
+            return;
+        }
+        TeamsFailed = result.Teams is null;
+        Teams = result.Teams ?? Teams;
+        // A team the officer no longer sits on can't stay ticked.
+        if (result.Teams is not null && Settings.Teams.RemoveAll(id => result.Teams.All(t => t.Id != id)) > 0) Save();
+        else Changed?.Invoke();
+    }
+
+    public void SetTeam(long id, bool ticked)
+    {
+        Settings.Teams.Remove(id);
+        if (ticked) Settings.Teams.Add(id);
+        Save();
+    }
 
     /// <summary>The game accounts in the folder, or null when it can't be read.</summary>
     public IReadOnlyList<GameAccount>? Accounts()

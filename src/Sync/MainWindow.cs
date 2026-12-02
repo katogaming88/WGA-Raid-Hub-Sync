@@ -107,7 +107,7 @@ public sealed class MainWindow : Form
         switch (page)
         {
             case "Overview": Overview(); break;
-            case "Teams": Line("Your teams show here once Sync is linked to Raid Hub. You'll tick which ones to sync."); break;
+            case "Teams": Teams(); break;
             case "Game accounts": GameAccounts(); break;
             case "Uploads": Line("Each upload shows here with when it last ran and whether it worked: the addon's saved data, the loot history and the priority data for the game."); break;
             case "Activity": Line("Nothing yet. Every sync Sync runs is listed here, newest first."); break;
@@ -129,7 +129,8 @@ public sealed class MainWindow : Form
         };
         button.FlatAppearance.BorderSize = 0;
         button.FlatAppearance.MouseOverBackColor = t.NavSelected;
-        button.Click += (_, _) => { page = name; Render(); };
+        // Teams are read fresh each time the page is opened.
+        button.Click += (_, _) => { page = name; if (name == "Teams") _ = app.RefreshTeamsAsync(); Render(); };
         return button;
     }
 
@@ -172,22 +173,62 @@ public sealed class MainWindow : Form
         var accounts = app.Accounts();
         var ticked = accounts?.Count(a => app.Settings.Accounts.Contains(a.Name)) ?? 0;
 
-        // The ember Sync now button joins this line with linking (sync #1): there's nothing to sync before it,
-        // and a disabled button's text can't be colored to read on these panels.
+        // The ember Sync now button joins this line with the uploads (sync #2-#4): there's nothing to sync
+        // before them, and a disabled button's text can't be colored to read on these panels.
         Line(app.Status, Theme.Strong, top: 4);
+        if (app.LinkNote is not null) Line(app.LinkNote, color: t.EmberText);
+        if (app.Linking) LinkButton("Cancel linking", app.CancelLink);
+        else if (!app.IsLinked) LinkButton("Link to Raid Hub", () => _ = app.LinkAsync());
         body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
         body.Controls.Add(Rule());
 
         var stats = new TableLayoutPanel { AutoSize = true, ColumnCount = 3, Margin = new Padding(0, 16, 0, 16) };
         Stat(stats, accounts is null ? "?" : $"{ticked} of {accounts.Count}", "game accounts ticked");
-        Stat(stats, "None", "teams synced");
+        Stat(stats, app.TeamsTicked is { } teams ? teams.ToString() : "None", "teams synced");
         Stat(stats, "Never", "last upload");
         body.Controls.Add(stats);
         body.Controls.Add(Rule());
 
         Line("Needs a look", Theme.Strong, top: 16);
-        foreach (var item in TrayApp.NeedsALook(app.Folder, app.Settings.WowFolder, ticked))
+        // Unread teams (still loading, or the site was unreachable) aren't counted as "none ticked".
+        foreach (var item in TrayApp.NeedsALook(app.Folder, app.Settings.WowFolder, ticked,
+            app.IsLinked, app.Settings.KeyRefused, app.TeamsTicked ?? 1))
             Line(item, color: t.EmberText);
+    }
+
+    private void Teams()
+    {
+        if (!app.IsLinked)
+        {
+            Line(app.Settings.KeyRefused
+                ? "Raid Hub no longer accepts this computer. Link it again from Overview."
+                : "Link Sync to Raid Hub on Overview, and the teams you're on the loot council for show here.");
+            return;
+        }
+        // Read fresh each time the page opens. Render runs again as this reads, so it asks only once.
+        if (app.Teams is null && !app.TeamsLoading && !app.TeamsFailed) _ = app.RefreshTeamsAsync();
+
+        if (app.Teams is { Count: > 0 } teams)
+        {
+            Line("Sync these teams:", Theme.Strong);
+            foreach (var team in teams)
+            {
+                var box = new CheckBox
+                {
+                    Text = team.Name, AutoSize = true, Margin = new Padding(0, 6, 0, 0),
+                    Checked = app.Settings.Teams.Contains(team.Id),
+                };
+                box.CheckedChanged += (_, _) => app.SetTeam(team.Id, box.Checked);
+                body.Controls.Add(box);
+            }
+        }
+        else if (app.TeamsLoading) Line("Reading your teams from Raid Hub...", color: t.TextMuted);
+        else if (app.TeamsFailed) Line("Couldn't reach Raid Hub to read your teams.", color: t.EmberText);
+        else if (app.Teams is not null) Line("You're not on the loot council of any team.");
+
+        if (app.TeamsFailed && app.Teams is not null)
+            Line("Couldn't reach Raid Hub to refresh. This is the list from earlier.", color: t.EmberText, top: 8);
+        if (!app.TeamsLoading) LinkButton("Refresh", () => _ = app.RefreshTeamsAsync(), top: 16);
     }
 
     private void Stat(TableLayoutPanel stats, string value, string label)
@@ -236,9 +277,16 @@ public sealed class MainWindow : Form
     }
 
     // The game folder is chosen on Game accounts. Check for updates and What's new come with the
-    // installer (sync #5); Unlink with linking (sync #1).
+    // installer (sync #5).
     private void SettingsPage()
     {
+        if (app.IsLinked)
+        {
+            Line("Linked to Raid Hub.", Theme.Strong);
+            Line("Unlink forgets this computer's key. To also remove it from your list of linked devices, unlink it on your Raid Hub profile.", color: t.TextMuted);
+            LinkButton("Unlink", app.Unlink);
+            body.Controls.Add(Rule());
+        }
         Option("Start with Windows", TrayApp.StartsWithWindows, on => TrayApp.StartsWithWindows = on);
         Option("Start minimized to the tray", app.Settings.StartInTray, on =>
         {
