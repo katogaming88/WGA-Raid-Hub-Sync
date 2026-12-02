@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.1.0...v0.2.0) (2026-12-02)
+
+
+### Features
+
+* link Sync to your Raid Hub account and pick teams ([#13](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/13)) ([552449b](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/552449b7ac18d50a6a4590fb17558c435fc132da))
+
 ## 0.1.0 (2026-11-26)
 
 
