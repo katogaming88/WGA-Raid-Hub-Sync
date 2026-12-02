@@ -71,12 +71,15 @@ internal sealed class LoopbackCatcher : IDisposable
                 using var read = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 read.CancelAfter(TimeSpan.FromSeconds(5)); // A connection that says nothing can't hold the wait.
                 var answer = Link.ParseRequestLine(await ReadLineAsync(client, read.Token));
-                await Reply(client, answer, ct);
+                // The answer counts even if the browser has already gone and the reply can't be sent.
+                try { await Reply(client, answer, ct); }
+                catch (Exception e) when (e is IOException or SocketException) { }
                 if (answer is { } done) return done;
             }
-            catch (Exception e) when (e is IOException or SocketException or OperationCanceledException && !ct.IsCancellationRequested)
+            catch (Exception e) when (e is IOException or SocketException or OperationCanceledException)
             {
-                // A dropped or silent connection: keep waiting for the real one.
+                // Cancelled: stop waiting. Anything else is a dropped or silent connection: keep waiting.
+                ct.ThrowIfCancellationRequested();
             }
         }
     }
@@ -101,7 +104,8 @@ internal sealed class LoopbackCatcher : IDisposable
     {
         var (status, text) = answer switch
         {
-            { Code: not null } => ("200 OK", "Linked. You can close this tab and go back to Sync."),
+            // Not "Linked": Sync still has to swap the code, and that can fail.
+            { Code: not null } => ("200 OK", "You can close this tab and go back to Sync."),
             { } => ("200 OK", "Link cancelled. You can close this tab."),
             _ => ("404 Not Found", "Not found."),
         };

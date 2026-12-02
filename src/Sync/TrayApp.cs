@@ -119,8 +119,8 @@ public sealed class TrayApp : ApplicationContext
         : Folder is null ? "Game folder not found"
         : "Linked to Raid Hub";
 
-    /// <summary>How many ticked teams the site still lists. Null until the list is read.</summary>
-    public int? TeamsTicked => Teams?.Count(t => Settings.Teams.Contains(t.Id));
+    /// <summary>How many ticked teams the site still lists. Null until the list is read, and when it's empty (nothing to tick).</summary>
+    public int? TeamsTicked => Teams is { Count: > 0 } teams ? teams.Count(t => Settings.Teams.Contains(t.Id)) : null;
 
     /// <summary>
     /// Opens the site's link page, waits for its one-time code on this PC, and swaps it for a device key.
@@ -165,9 +165,9 @@ public sealed class TrayApp : ApplicationContext
         finally
         {
             linking = null;
+            Changed?.Invoke(); // However it ended, the window stops saying "Waiting".
         }
         if (IsLinked) await RefreshTeamsAsync();
-        else Changed?.Invoke();
     }
 
     internal static string LinkFailure(string? error) => error switch
@@ -199,12 +199,21 @@ public sealed class TrayApp : ApplicationContext
     /// <summary>Reads the teams fresh. A refused key means unlinked or demoted: it's dropped and linking offered again.</summary>
     public async Task RefreshTeamsAsync()
     {
-        if (key is null || TeamsLoading) return;
+        var used = key;
+        if (used is null || TeamsLoading) return;
         TeamsLoading = true;
         TeamsFailed = false;
         Changed?.Invoke();
-        var result = await api.TeamsAsync(key, CancellationToken.None);
+        var result = await api.TeamsAsync(used, CancellationToken.None);
         TeamsLoading = false;
+        if (key != used)
+        {
+            // Unlinked or linked again while this was out: the answer is for a key that's gone, so it
+            // neither refuses nor lists anything. A new key gets its own read.
+            if (key is not null) await RefreshTeamsAsync();
+            else Changed?.Invoke();
+            return;
+        }
         if (result.Refused)
         {
             Forget();
