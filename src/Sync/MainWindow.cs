@@ -109,7 +109,7 @@ public sealed class MainWindow : Form
             case "Overview": Overview(); break;
             case "Teams": Teams(); break;
             case "Game accounts": GameAccounts(); break;
-            case "Uploads": Line("Each upload shows here with when it last ran and whether it worked: the addon's saved data, the loot history and the priority data for the game."); break;
+            case "Uploads": Uploads(); break;
             case "Activity": Line("Nothing yet. Every sync Sync runs is listed here, newest first."); break;
             case "Settings": SettingsPage(); break;
         }
@@ -226,6 +226,8 @@ public sealed class MainWindow : Form
         else if (app.TeamsFailed) Line("Couldn't reach Raid Hub to read your teams.", color: t.EmberText);
         else if (app.Teams is not null) Line("You're not on the loot council of any team.");
 
+        PriorityPick();
+
         if (app.TeamsFailed && app.Teams is not null)
             Line("Couldn't reach Raid Hub to refresh. This is the list from earlier.", color: t.EmberText, top: 8);
         if (!app.TeamsLoading) LinkButton("Refresh", () => _ = app.RefreshTeamsAsync(), top: 16);
@@ -274,6 +276,42 @@ public sealed class MainWindow : Form
         var names = account.Characters.Take(shown).ToList();
         if (account.Characters.Count > shown) names.Add($"+{account.Characters.Count - shown} more");
         return names.Count == 0 ? account.Name : $"{account.Name}  ({string.Join(", ", names)})";
+    }
+
+    /// <summary>Which ticked team's priority data goes into the game: the main addon keeps one dataset.</summary>
+    private void PriorityPick()
+    {
+        var ticked = app.TickedTeams;
+        if (ticked.Count == 0) return;
+        body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
+        body.Controls.Add(Rule());
+        Line("Priority data in the game", Theme.Strong, top: 16);
+        Line("The game holds one team's priority data at a time. Sync writes it as an addon the game reads at your next login or /reload.", color: t.TextMuted);
+        if (ticked.Count == 1) Line(ticked[0].Name);
+        else
+        {
+            foreach (var team in ticked)
+            {
+                var radio = new RadioButton
+                {
+                    Text = team.Name, AutoSize = true, Margin = new Padding(0, 6, 0, 0),
+                    Checked = team.Id == app.PriorityTeamId,
+                };
+                radio.CheckedChanged += (_, _) => { if (radio.Checked && team.Id != app.PriorityTeamId) app.SetPriorityTeam(team.Id); };
+                body.Controls.Add(radio);
+            }
+        }
+        LinkButton("Write it now", () => _ = app.WritePriorityAsync(), top: 8);
+    }
+
+    private void Uploads()
+    {
+        Line("Priority data in the game", Theme.Strong);
+        Line(app.PriorityNote ?? (app.IsLinked ? "Not written yet." : "Link Sync to Raid Hub on Overview first."));
+        if (app.PriorityAt is { } at) Line($"Last checked {at:g}.", color: t.TextMuted);
+        body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
+        body.Controls.Add(Rule());
+        Line("The addon's saved data and the loot history show here too, with when each last ran and whether it worked.", color: t.TextMuted, top: 16);
     }
 
     // The game folder is chosen on Game accounts. Check for updates and What's new come with the

@@ -38,6 +38,18 @@ lists the teams where you're on the loot council, read fresh from the site, so
 you can tick which to sync. Unlink (under Settings) forgets the key; if the
 site stops accepting it, Sync says so and offers to link again.
 
+**Priority data in the game.** For the team you choose (the game holds one
+team's priority data at a time), Sync fetches the priority data from Raid Hub
+and writes it as a small addon, `Interface\AddOns\WGA_RaidHub_Data`, which
+the main addon reads at your next login or `/reload`, in place of copying the
+export and running `/rcpl import`. It checks on start, when you change the
+pick, every 30 minutes, and when you press Write it now. It only ever
+overwrites a file it wrote itself (each carries a marker, and the data file
+a revision and a hash), writes to a temporary file and swaps it in, does
+nothing when the data hasn't changed (except to refresh the file's time once
+it is 12 hours old, so the game's "priority data is N days old" note stays
+honest), and keeps the last good copy when Raid Hub can't be reached. The Uploads page shows what the last check did.
+
 ## Building
 
 Needs Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).

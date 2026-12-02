@@ -9,6 +9,11 @@ public sealed class Settings
     public List<string> Accounts { get; set; } = [];
     /// <summary>Ids of the teams ticked to sync, from the site's list of the officer's teams.</summary>
     public List<long> Teams { get; set; } = [];
+    /// <summary>
+    /// The one team whose priority data goes into the game (the main addon keeps one dataset). Falls back to the first
+    /// ticked team when this isn't ticked, or isn't set.
+    /// </summary>
+    public long? PriorityTeam { get; set; }
     /// <summary>The site stopped accepting the device key, so linking is offered again with a note why.</summary>
     public bool KeyRefused { get; set; }
     /// <summary>Off by default: Sync is a window first. On, it starts quietly with only the tray icon.</summary>

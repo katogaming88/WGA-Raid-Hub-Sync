@@ -39,6 +39,13 @@ public sealed class TrayApp : ApplicationContext
     public bool TeamsLoading { get; private set; }
     public bool TeamsFailed { get; private set; }
 
+    /// <summary>What the last write of priority data into the game did, shown on the Uploads page.</summary>
+    public string? PriorityNote { get; private set; }
+    public DateTime? PriorityAt { get; private set; }
+    private bool writingPriority;
+    // The site's priority data changes now and then; this keeps the game's copy from going stale while Sync runs.
+    private readonly System.Windows.Forms.Timer priorityTimer = new() { Interval = 30 * 60 * 1000 };
+
     /// <summary>A pick changed: the window redraws what it shows.</summary>
     public event Action? Changed;
 
@@ -74,7 +81,9 @@ public sealed class TrayApp : ApplicationContext
             Note("Couldn't find World of Warcraft. Click this icon to open Sync and choose its folder.");
 
         // Asking the site now is how a refused key shows up without the officer opening Teams.
-        if (IsLinked) _ = RefreshTeamsAsync();
+        priorityTimer.Tick += (_, _) => _ = WritePriorityAsync();
+        priorityTimer.Start();
+        if (IsLinked) _ = RefreshThenWritePriorityAsync();
     }
 
     // Windows paths ignore letter case: D:\WoW and d:\wow are one folder.
@@ -167,7 +176,13 @@ public sealed class TrayApp : ApplicationContext
             linking = null;
             Changed?.Invoke(); // However it ended, the window stops saying "Waiting".
         }
-        if (IsLinked) await RefreshTeamsAsync();
+        if (IsLinked) await RefreshThenWritePriorityAsync();
+    }
+
+    private async Task RefreshThenWritePriorityAsync()
+    {
+        await RefreshTeamsAsync();
+        await WritePriorityAsync();
     }
 
     internal static string LinkFailure(string? error) => error switch
@@ -193,7 +208,9 @@ public sealed class TrayApp : ApplicationContext
         key = null;
         Teams = null;
         LinkNote = null;
+        PriorityNote = null;
         Settings.Teams.Clear();
+        Settings.PriorityTeam = null;
     }
 
     /// <summary>Reads the teams fresh. A refused key means unlinked or demoted: it's dropped and linking offered again.</summary>
@@ -233,7 +250,78 @@ public sealed class TrayApp : ApplicationContext
         Settings.Teams.Remove(id);
         if (ticked) Settings.Teams.Add(id);
         Save();
+        _ = WritePriorityAsync();
     }
+
+    /// <summary>The ticked team whose priority data goes into the game: the officer's pick, else the first ticked.</summary>
+    public long? PriorityTeamId =>
+        Settings.PriorityTeam is { } pick && Settings.Teams.Contains(pick) ? pick
+        : Teams?.FirstOrDefault(t => Settings.Teams.Contains(t.Id))?.Id ?? Settings.Teams.Select(id => (long?)id).FirstOrDefault();
+
+    /// <summary>The ticked teams, in the order the site lists them, for the "in the game" choice.</summary>
+    public IReadOnlyList<Team> TickedTeams => Teams?.Where(t => Settings.Teams.Contains(t.Id)).ToList() ?? [];
+
+    public void SetPriorityTeam(long id)
+    {
+        Settings.PriorityTeam = id;
+        Save();
+        _ = WritePriorityAsync();
+    }
+
+    /// <summary>
+    /// Fetches the chosen team's priority data and writes it into the game as a data addon, for the main addon to read
+    /// at the next login or /reload. The game keeps whatever it already has when the site can't be reached.
+    /// </summary>
+    public async Task WritePriorityAsync()
+    {
+        var used = key;
+        if (used is null || writingPriority) return;
+        if (PriorityTeamId is not { } team) { SayPriority("Tick a team under Teams to put its priority data in the game."); return; }
+        if (Folder is null) { SayPriority("Sync can't find World of Warcraft, so it can't write the priority data. Choose its folder under Game accounts."); return; }
+        var name = Teams?.FirstOrDefault(t => t.Id == team)?.Name ?? "the team";
+
+        writingPriority = true;
+        string? note = null;
+        try
+        {
+            var result = await api.ExportAsync(used, team, CancellationToken.None);
+            if (key != used) return; // Unlinked or linked again while this was out.
+            if (result.Failure == "unlinked")
+            {
+                Forget();
+                Settings.KeyRefused = true;
+                Save();
+                return;
+            }
+            note = result.Failure switch
+            {
+                "forbidden" => $"Raid Hub no longer lets this computer read the priority data for {name}. Pick another team, or ask for loot council access.",
+                not null => "Couldn't reach Raid Hub. The game keeps the priority data it already has.",
+                _ => Describe(DataAddon.Write(Path.Combine(Folder, "Interface", "AddOns"), result.Export!.Value), name),
+            };
+        }
+        finally
+        {
+            writingPriority = false;
+            if (note is not null) SayPriority(note);
+        }
+    }
+
+    private void SayPriority(string note)
+    {
+        PriorityNote = note;
+        PriorityAt = DateTime.Now;
+        Changed?.Invoke();
+    }
+
+    internal static string Describe(DataWriteResult result, string team) => result.Outcome switch
+    {
+        DataWrite.Written => $"Priority data for {team} is written for the game (revision {result.Revision}). The game reads it at your next login or /reload.",
+        DataWrite.Unchanged => $"Priority data for {team} in the game is already up to date (revision {result.Revision}).",
+        DataWrite.Foreign => $"Sync left {result.Detail} alone: it wasn't written by Sync. Move or delete it, and Sync will write the priority data.",
+        DataWrite.UnknownFormat => "Raid Hub's priority data is in a newer format than this Sync understands. Update Sync.",
+        _ => $"Couldn't write the priority data into the game ({result.Detail}). The game keeps what it already has.",
+    };
 
     /// <summary>The game accounts in the folder, or null when it can't be read.</summary>
     public IReadOnlyList<GameAccount>? Accounts()
@@ -323,6 +411,7 @@ public sealed class TrayApp : ApplicationContext
 
     protected override void ExitThreadCore()
     {
+        priorityTimer.Dispose();
         window?.Dispose();
         tray.Visible = false;
         tray.Dispose();
