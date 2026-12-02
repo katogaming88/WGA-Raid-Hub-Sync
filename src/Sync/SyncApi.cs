@@ -16,6 +16,12 @@ internal readonly record struct TeamsResult(IReadOnlyList<Team>? Teams, bool Ref
 /// <summary>The export on success; otherwise "unlinked" (the site no longer accepts the key), "forbidden" (not this team's loot council) or "unreachable".</summary>
 internal readonly record struct ExportResult(JsonElement? Export, string? Failure);
 
+/// <summary>
+/// What the site did with an upload: the characters it wrote and the ones it refused. Otherwise "unlinked" (the site no
+/// longer accepts the key), "too_large" or "rejected" (don't retry until the file changes) or "unreachable" (retry).
+/// </summary>
+internal readonly record struct UploadResult(IReadOnlyList<string>? Written, IReadOnlyList<string>? Refused, string? Failure);
+
 /// <summary>The site's `sync` Edge Function (WGA-Raid-Hub #1452). Never logs the key or the code.</summary>
 internal sealed class SyncApi(HttpClient http, string url)
 {
@@ -38,6 +44,32 @@ internal sealed class SyncApi(HttpClient http, string url)
             return new(null, "unreachable");
         }
     }
+
+    /// <summary>The addon's saved characters and shared copies (WGA-Raid-Hub #1998), for the site to file by the week.</summary>
+    public async Task<UploadResult> UploadAsync(string key, System.Text.Json.Nodes.JsonObject data, CancellationToken ct)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(new { action = "upload", data }) };
+            request.Headers.Add("X-Sync-Key", key);
+            using var response = await http.SendAsync(request, ct);
+            if (response.StatusCode == HttpStatusCode.Unauthorized) return new(null, null, "unlinked");
+            if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge) return new(null, null, "too_large");
+            if (response.StatusCode == HttpStatusCode.BadRequest) return new(null, null, "rejected");
+            if (!response.IsSuccessStatusCode) return new(null, null, "unreachable");
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            return new(Names(body, "written"), Names(body, "refused"), null);
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException or TaskCanceledException or NotSupportedException)
+        {
+            return new(null, null, "unreachable");
+        }
+    }
+
+    private static List<string> Names(JsonElement body, string property) =>
+        body.TryGetProperty(property, out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Where(n => n.ValueKind == JsonValueKind.String).Select(n => n.GetString()!).ToList()
+            : [];
 
     /// <summary>A team's priority data (WGA-Raid-Hub #1996): both tracks, a format version and when it was written.</summary>
     public async Task<ExportResult> ExportAsync(string key, long teamId, CancellationToken ct)
