@@ -192,7 +192,7 @@ public sealed class MainWindow : Form
         Line("Needs a look", Theme.Strong, top: 16);
         // Unread teams (still loading, or the site was unreachable) aren't counted as "none ticked".
         foreach (var item in TrayApp.NeedsALook(app.Folder, app.Settings.WowFolder, ticked,
-            app.IsLinked, app.Settings.KeyRefused, app.TeamsTicked ?? 1))
+            app.IsLinked || app.Linking, app.Settings.KeyRefused, app.TeamsTicked ?? 1))
             Line(item, color: t.EmberText);
     }
 
@@ -202,7 +202,7 @@ public sealed class MainWindow : Form
         {
             Line(app.Settings.KeyRefused
                 ? "Raid Hub no longer accepts this computer. Link it again from Overview."
-                : "Link Sync to Raid Hub on Overview, and the teams you're on the loot council for show here.");
+                : "Link Sync to Raid Hub on Overview. Your teams show here once it's linked.");
             return;
         }
         // Read fresh each time the page opens. Render runs again as this reads, so it asks only once.
