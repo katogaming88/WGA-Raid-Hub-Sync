@@ -50,6 +50,16 @@ internal sealed class GameUploader(
         failures.Clear();
     }
 
+    /// <summary>
+    /// Sends every account's file again on the next check, unchanged or not, and drops any wait or stop. For a change on
+    /// Sync's side that the file's modified time can't show, such as a newly ticked team.
+    /// </summary>
+    public void SendAgain()
+    {
+        kind.Uploaded(settings).Clear();
+        failures.Clear();
+    }
+
     public async Task CheckAsync()
     {
         var k = key();

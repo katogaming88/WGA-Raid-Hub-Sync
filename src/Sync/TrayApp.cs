@@ -275,8 +275,11 @@ public sealed class TrayApp : ApplicationContext
     {
         Settings.Teams.Remove(id);
         if (ticked) Settings.Teams.Add(id);
+        // The loot already sent went only to the teams ticked then; Raid Hub skips what the others already have.
+        if (ticked) lootUploader.SendAgain();
         Save();
         _ = WritePriorityAsync();
+        if (ticked) _ = CheckUploadsAsync();
     }
 
     /// <summary>The ticked team whose priority data goes into the game: the officer's pick, else the first ticked.</summary>

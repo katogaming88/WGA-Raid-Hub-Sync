@@ -166,4 +166,25 @@ public sealed class LootHistoryTests : IDisposable
         Assert.Empty(sent);
         Assert.Contains("Tick a team", uploader.Status["ACCOUNT1"].Text);
     }
+
+    [Fact]
+    public async Task ATeamTickedLaterGetsTheSameFileWithoutAnotherSave()
+    {
+        settings.Teams.Clear();
+        Write(History);
+        var uploader = Uploader();
+        await uploader.CheckAsync();
+        Assert.Empty(sent);
+        Assert.Contains("Tick a team", uploader.Status["ACCOUNT1"].Text);
+
+        settings.Teams.Add(1);
+        uploader.SendAgain();
+        await uploader.CheckAsync();
+        Assert.Equal([1L], sent.Select(s => s.GetProperty("teamId").GetInt64()));
+
+        settings.Teams.Add(2);
+        uploader.SendAgain();
+        await uploader.CheckAsync();
+        Assert.Equal([1L, 1L, 2L], sent.Select(s => s.GetProperty("teamId").GetInt64()));
+    }
 }
