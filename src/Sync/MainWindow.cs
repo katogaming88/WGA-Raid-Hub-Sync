@@ -185,7 +185,7 @@ public sealed class MainWindow : Form
         var stats = new TableLayoutPanel { AutoSize = true, ColumnCount = 3, Margin = new Padding(0, 16, 0, 16) };
         Stat(stats, accounts is null ? "?" : $"{ticked} of {accounts.Count}", "game accounts ticked");
         Stat(stats, app.TeamsTicked is { } teams ? teams.ToString() : "None", "teams synced");
-        Stat(stats, "Never", "last upload");
+        Stat(stats, app.LastUploadUtc is { } last ? When(last) : "Never", "last upload");
         body.Controls.Add(stats);
         body.Controls.Add(Rule());
 
@@ -312,7 +312,29 @@ public sealed class MainWindow : Form
         if (app.PriorityAt is { } at) Line(When(at), color: t.TextMuted);
         body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
         body.Controls.Add(Rule());
-        Line("The addon's saved data and the loot history show here too, with when each last ran and whether it worked.", color: t.TextMuted, top: 16);
+
+        Line("From the game", Theme.Strong, top: 16);
+        Line("Sent a few seconds after you log out or /reload.", color: t.TextMuted);
+        if (!app.IsLinked) Line("Link to Raid Hub first (Overview).");
+        else if (app.Settings.Accounts.Count == 0) Line("Pick a game account on Game accounts.");
+        else
+            foreach (var account in app.Settings.Accounts.Order(StringComparer.OrdinalIgnoreCase))
+            {
+                Line(account, Theme.Strong, top: 8);
+                if (app.UploadStatus.TryGetValue(account, out var status))
+                {
+                    Line(status.Text);
+                    Line(When(status.AtUtc), color: t.TextMuted);
+                }
+                else Line("Checking...", color: t.TextMuted);
+            }
+    }
+
+    /// <summary>"12:18 PM" for today, "Dec 1, 12:18 PM" for any other day.</summary>
+    internal static string When(DateTime utc)
+    {
+        var local = utc.ToLocalTime();
+        return local.Date == DateTime.Today ? local.ToString("h:mm tt") : local.ToString("MMM d, h:mm tt");
     }
 
     /// <summary>"12:18 PM" for today, "Dec 1, 12:18 PM" for any other day.</summary>

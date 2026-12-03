@@ -14,6 +14,10 @@ public sealed class Settings
     /// ticked team when this isn't ticked, or isn't set.
     /// </summary>
     public long? PriorityTeam { get; set; }
+    /// <summary>Per ticked game account, the saved file's modified time (UTC ticks) when it was last uploaded.</summary>
+    public Dictionary<string, long> Uploaded { get; set; } = [];
+    /// <summary>When any saved file was last uploaded, for Overview.</summary>
+    public DateTime? LastUploadUtc { get; set; }
     /// <summary>The site stopped accepting the device key, so linking is offered again with a note why.</summary>
     public bool KeyRefused { get; set; }
     /// <summary>Off by default: Sync is a window first. On, it starts quietly with only the tray icon.</summary>
@@ -32,6 +36,7 @@ public sealed class Settings
             var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path)) ?? new();
             settings.Accounts ??= [];
             settings.Teams ??= [];
+            settings.Uploaded ??= [];
             return settings;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)

@@ -43,6 +43,13 @@ public sealed class TrayApp : ApplicationContext
     public string? PriorityNote { get; private set; }
     public DateTime? PriorityAt { get; private set; }
     private bool writingPriority;
+    private readonly GameUploader uploader;
+    // The game writes the saved file when you log out; this is how soon after that Sync notices.
+    private readonly System.Windows.Forms.Timer uploadTimer = new() { Interval = 15 * 1000 };
+
+    /// <summary>What the last check of each ticked game account's saved file did, for the Uploads page.</summary>
+    public IReadOnlyDictionary<string, UploadStatus> UploadStatus => uploader.Status;
+    public DateTime? LastUploadUtc => Settings.LastUploadUtc;
     // The site's priority data changes now and then; this keeps the game's copy from going stale while Sync runs.
     private readonly System.Windows.Forms.Timer priorityTimer = new() { Interval = 30 * 60 * 1000 };
 
@@ -83,6 +90,11 @@ public sealed class TrayApp : ApplicationContext
         // Asking the site now is how a refused key shows up without the officer opening Teams.
         priorityTimer.Tick += (_, _) => _ = WritePriorityAsync();
         priorityTimer.Start();
+        uploader = new GameUploader(api, Settings, () => key, () => Folder,
+            unlinked: () => { Forget(); Settings.KeyRefused = true; Save(); }, Save, () => Changed?.Invoke());
+        uploadTimer.Tick += (_, _) => _ = uploader.CheckAsync();
+        uploadTimer.Start();
+        _ = uploader.CheckAsync();
         if (IsLinked) _ = RefreshThenWritePriorityAsync();
     }
 
@@ -183,6 +195,7 @@ public sealed class TrayApp : ApplicationContext
     {
         await RefreshTeamsAsync();
         await WritePriorityAsync();
+        await uploader.CheckAsync();
     }
 
     internal static string LinkFailure(string? error) => error switch
@@ -209,6 +222,7 @@ public sealed class TrayApp : ApplicationContext
         Teams = null;
         LinkNote = null;
         PriorityNote = null;
+        uploader?.Reset();
         Settings.Teams.Clear();
         Settings.PriorityTeam = null;
     }
@@ -336,6 +350,7 @@ public sealed class TrayApp : ApplicationContext
         Settings.Accounts.Remove(name);
         if (ticked) Settings.Accounts.Add(name);
         Save();
+        _ = uploader.CheckAsync();
     }
 
     public void OpenWindow()
@@ -412,6 +427,7 @@ public sealed class TrayApp : ApplicationContext
     protected override void ExitThreadCore()
     {
         priorityTimer.Dispose();
+        uploadTimer.Dispose();
         window?.Dispose();
         tray.Visible = false;
         tray.Dispose();
