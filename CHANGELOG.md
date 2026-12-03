@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.2.0...v0.3.0) (2026-12-03)
+
+
+### Features
+
+* send RCLootCouncil's loot history to Raid Hub after you log out ([#20](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/20)) ([35f04d9](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/35f04d99f781c5ad917aefc8030871821421775f))
+* send the addon's saved data to Raid Hub after you log out ([#18](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/18)) ([ffe8ba4](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/ffe8ba4161c39ce02ecb07664bc8c499acef403e)), closes [#2](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/2)
+* write the chosen team's priority data into the game as an addon ([#15](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/15)) ([cb3c7d1](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/cb3c7d192cbaa7f04791f488e2d77e72cce6d135))
+
+
+### Bug Fixes
+
+* plainer wording across the app ([#19](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/19)) ([b26dc2a](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/b26dc2abd2972a8129586db77112147421726596))
+
 ## [0.2.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.1.0...v0.2.0) (2026-12-02)
 
 
