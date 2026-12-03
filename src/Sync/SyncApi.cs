@@ -22,6 +22,12 @@ internal readonly record struct ExportResult(JsonElement? Export, string? Failur
 /// </summary>
 internal readonly record struct UploadResult(IReadOnlyList<string>? Written, IReadOnlyList<string>? Refused, string? Failure);
 
+/// <summary>
+/// How many of one team's loot entries Raid Hub added. Otherwise "unlinked", "forbidden"
+/// (not this team's loot council, or its Loot Import is set to the leader only), "rejected" or "unreachable".
+/// </summary>
+internal readonly record struct LootResult(int Inserted, string? Failure);
+
 /// <summary>The site's `sync` Edge Function (WGA-Raid-Hub #1452). Never logs the key or the code.</summary>
 internal sealed class SyncApi(HttpClient http, string url)
 {
@@ -65,6 +71,30 @@ internal sealed class SyncApi(HttpClient http, string url)
             return new(null, null, "unreachable");
         }
     }
+
+    /// <summary>RCLootCouncil's loot history for one team (WGA-Raid-Hub #2006): the site keeps the roster's entries, once each.</summary>
+    public async Task<LootResult> LootAsync(string key, long teamId, System.Text.Json.Nodes.JsonArray rows, CancellationToken ct)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(new { action = "loot", teamId, rows }) };
+            request.Headers.Add("X-Sync-Key", key);
+            using var response = await http.SendAsync(request, ct);
+            if (response.StatusCode == HttpStatusCode.Unauthorized) return new(0, "unlinked");
+            if (response.StatusCode == HttpStatusCode.Forbidden) return new(0, "forbidden");
+            if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.RequestEntityTooLarge) return new(0, "rejected");
+            if (!response.IsSuccessStatusCode) return new(0, "unreachable");
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            return new(Count(body, "inserted"), null);
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException or TaskCanceledException or NotSupportedException)
+        {
+            return new(0, "unreachable");
+        }
+    }
+
+    private static int Count(JsonElement body, string property) =>
+        body.ValueKind == JsonValueKind.Object && body.TryGetProperty(property, out var n) && n.TryGetInt32(out var i) ? i : 0;
 
     private static List<string> Names(JsonElement body, string property) =>
         body.TryGetProperty(property, out var list) && list.ValueKind == JsonValueKind.Array

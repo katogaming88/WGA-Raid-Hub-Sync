@@ -16,7 +16,8 @@ internal static class SavedFiles
     /// <summary>The upload endpoint refuses more than this, so a file that makes more is not retried.</summary>
     public const int MaxFileBytes = 20 * 1024 * 1024;
 
-    public static string PathFor(string accountFolder) => Path.Combine(accountFolder, "SavedVariables", FileName);
+    public static readonly SavedKind Kind = new(FileName, MaxFileBytes, s => s.Uploaded,
+        (api, k, _, variables, _) => GameUploader.SendGameData(api, k, variables));
 
     /// <summary>
     /// Whether the file should be sent now. A file already sent (its modified time is no newer), one the game is

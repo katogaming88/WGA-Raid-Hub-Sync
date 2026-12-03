@@ -16,6 +16,8 @@ public sealed class Settings
     public long? PriorityTeam { get; set; }
     /// <summary>Per ticked game account, the saved file's modified time (UTC ticks) when it was last uploaded.</summary>
     public Dictionary<string, long> Uploaded { get; set; } = [];
+    /// <summary>Per ticked game account, RCLootCouncil's saved file's modified time (UTC ticks) when its loot was last sent.</summary>
+    public Dictionary<string, long> LootUploaded { get; set; } = [];
     /// <summary>When any saved file was last uploaded, for Overview.</summary>
     public DateTime? LastUploadUtc { get; set; }
     /// <summary>The site stopped accepting the device key, so linking is offered again with a note why.</summary>
@@ -37,6 +39,7 @@ public sealed class Settings
             settings.Accounts ??= [];
             settings.Teams ??= [];
             settings.Uploaded ??= [];
+            settings.LootUploaded ??= [];
             return settings;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
