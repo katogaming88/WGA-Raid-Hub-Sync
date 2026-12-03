@@ -86,25 +86,27 @@ internal static partial class LootHistory
         var rows = Rows(variables, nowUtc.ToLocalTime().Date.AddDays(-Days));
         if (rows.Count == 0) return new(null, $"No loot in the last {Days} days.");
         if (settings.Teams.Count == 0) return new("rejected", "Tick a team under Teams to send loot.");
-        var added = 0;
-        var refused = new List<string>();
+        // One line per team, so an officer on two teams sees which nights went where.
+        var lines = new List<string>();
         foreach (var team in settings.Teams.ToList())
         {
             var result = await api.LootAsync(k, team, rows, CancellationToken.None);
+            var name = teamName(team) ?? "One of your teams";
             switch (result.Failure)
             {
-                case null: added += result.Inserted; break;
-                case "forbidden": refused.Add(teamName(team) ?? "one of your teams"); break;
+                case null:
+                    lines.Add(result.Inserted > 0
+                        ? $"{name}: added {result.Inserted} loot entr{(result.Inserted == 1 ? "y" : "ies")}."
+                        : $"{name}: nothing new.");
+                    break;
+                case "forbidden": lines.Add($"{name}: not sent. Only the team leader can import loot there."); break;
                 case "unlinked": return new("unlinked", "");
                 case "rejected": return new("rejected", "Raid Hub rejected the loot history. Will try again after the next save.");
                 // A team that went through is sent again with the rest; Raid Hub skips what it already has.
                 default: return new("unreachable", "Couldn't reach Raid Hub.");
             }
         }
-        var text = added > 0 ? $"Added {added} loot entr{(added == 1 ? "y" : "ies")}." : "Nothing new for your teams.";
-        if (refused.Count > 0)
-            text += $" Not sent to {string.Join(" or ", refused)}: only the team leader can import loot there.";
-        return new(null, text);
+        return new(null, string.Join(Environment.NewLine, lines));
     }
 
     private static string? Text(JsonObject entry, string key) =>

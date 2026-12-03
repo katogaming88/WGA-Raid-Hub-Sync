@@ -9,7 +9,7 @@ public sealed class LootHistoryTests : IDisposable
     private readonly string root = Directory.CreateTempSubdirectory("sync-tests-").FullName;
     private readonly Settings settings = new() { Accounts = ["ACCOUNT1"], Teams = [1, 2] };
     private readonly List<JsonElement> sent = [];
-    private Func<long, HttpResponseMessage> answer = _ => Inserted(1);
+    private Func<long, HttpResponseMessage> answer = team => Inserted(team == 1 ? 1 : 2);
     // Midday, so the local day is the same day in any time zone the tests run in.
     private DateTime now = new(2026, 12, 2, 17, 0, 0, DateTimeKind.Utc);
     private int unlinkedCalls;
@@ -34,7 +34,7 @@ public sealed class LootHistoryTests : IDisposable
             return answer(json.GetProperty("teamId").GetInt64());
         });
         return new GameUploader(new SyncApi(new HttpClient(stub), "https://x/sync"), settings, () => "device-key", () => root,
-            unlinked: () => unlinkedCalls++, save: () => { }, changed: () => { }, () => now, LootHistory.Kind(id => id == 2 ? "Hellfire Rollers" : null));
+            unlinked: () => unlinkedCalls++, save: () => { }, changed: () => { }, () => now, LootHistory.Kind(id => id switch { 1 => "Phoenix", 2 => "Hellfire Rollers", _ => null }));
     }
 
     private void Write(string lua)
@@ -108,7 +108,8 @@ public sealed class LootHistoryTests : IDisposable
         Assert.All(sent, s => Assert.Equal("loot", s.GetProperty("action").GetString()));
         Assert.Equal(["1792638897-12", "1792700000-3", "1792700000-4"],
             sent[0].GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("id").GetString()));
-        Assert.Equal("Added 2 loot entries.", uploader.Status["ACCOUNT1"].Text);
+        Assert.Equal(["Phoenix: added 1 loot entry.", "Hellfire Rollers: added 2 loot entries."],
+            uploader.Status["ACCOUNT1"].Text.Split(Environment.NewLine));
         Assert.True(settings.LootUploaded.ContainsKey("ACCOUNT1"));
         Assert.False(settings.Uploaded.ContainsKey("ACCOUNT1")); // the addon data's own mark is left alone
 
@@ -125,8 +126,8 @@ public sealed class LootHistoryTests : IDisposable
         var uploader = Uploader();
         await uploader.CheckAsync();
         Assert.Equal(2, sent.Count);
-        Assert.Equal("Nothing new for your teams. Not sent to Hellfire Rollers: only the team leader can import loot there.",
-            uploader.Status["ACCOUNT1"].Text);
+        Assert.Equal(["Phoenix: nothing new.", "Hellfire Rollers: not sent. Only the team leader can import loot there."],
+            uploader.Status["ACCOUNT1"].Text.Split(Environment.NewLine));
         Assert.True(settings.LootUploaded.ContainsKey("ACCOUNT1"));
     }
 

@@ -330,7 +330,9 @@ public sealed class MainWindow : Form
     {
         if (all.TryGetValue(account, out var status))
         {
-            Line($"{label}: {status.Text}");
+            // A status with a line per team reads better under its label than after it.
+            if (status.Text.Contains(Environment.NewLine)) { Line($"{label}:"); Line(status.Text); }
+            else Line($"{label}: {status.Text}");
             Line(When(status.AtUtc), color: t.TextMuted);
         }
         else Line($"{label}: checking...", color: t.TextMuted);
