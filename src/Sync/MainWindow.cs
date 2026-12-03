@@ -321,13 +321,19 @@ public sealed class MainWindow : Form
             foreach (var account in app.Settings.Accounts.Order(StringComparer.OrdinalIgnoreCase))
             {
                 Line(account, Theme.Strong, top: 8);
-                if (app.UploadStatus.TryGetValue(account, out var status))
-                {
-                    Line(status.Text);
-                    Line(When(status.AtUtc), color: t.TextMuted);
-                }
-                else Line("Checking...", color: t.TextMuted);
+                Status("Addon data", app.UploadStatus, account);
+                Status("Loot history", app.LootStatus, account);
             }
+    }
+
+    private void Status(string label, IReadOnlyDictionary<string, UploadStatus> all, string account)
+    {
+        if (all.TryGetValue(account, out var status))
+        {
+            Line($"{label}: {status.Text}");
+            Line(When(status.AtUtc), color: t.TextMuted);
+        }
+        else Line($"{label}: checking...", color: t.TextMuted);
     }
 
     /// <summary>"12:18 PM" for today, "Dec 1, 12:18 PM" for any other day.</summary>

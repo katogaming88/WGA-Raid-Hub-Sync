@@ -7,6 +7,20 @@ namespace Sync;
 public sealed record UploadStatus(string Text, DateTime AtUtc);
 
 /// <summary>
+/// What a send did: Failure null when it went through (or there was nothing to send); otherwise "unlinked",
+/// "too_large" or "rejected" (not retried until the file changes), or anything else (retried after a wait).
+/// </summary>
+internal readonly record struct Sent(string? Failure, string Text);
+
+/// <summary>
+/// One saved file Sync sends: its name, the size it refuses to read past, where each account's last sent version is
+/// kept, and how its contents go to Raid Hub. The addon's saved data and RCLootCouncil's loot history are the two.
+/// </summary>
+internal sealed record SavedKind(
+    string FileName, long MaxBytes, Func<Settings, Dictionary<string, long>> Uploaded,
+    Func<SyncApi, string, Settings, Dictionary<string, JsonNode?>, DateTime, Task<Sent>> Send);
+
+/// <summary>
 /// Sends the addon's saved file to Raid Hub for each ticked game account. The game writes the file at logout or
 /// /reload; once it stops changing, Sync reads it and uploads it. If Raid Hub can't be reached the file simply stays,
 /// and Sync tries again a little later, so nothing is lost. Called every few seconds; each call is cheap when
@@ -14,8 +28,10 @@ public sealed record UploadStatus(string Text, DateTime AtUtc);
 /// </summary>
 internal sealed class GameUploader(
     SyncApi api, Settings settings, Func<string?> key, Func<string?> gameFolder,
-    Action unlinked, Action save, Action changed, Func<DateTime>? utcNow = null)
+    Action unlinked, Action save, Action changed, Func<DateTime>? utcNow = null, SavedKind? kind = null)
 {
+    private readonly SavedKind kind = kind ?? SavedFiles.Kind;
+
     // A file whose upload failed, with when to try it again. Only holds for that same version of the file: once the
     // game saves it again, it is tried at once.
     private sealed record Failure(DateTime ModifiedUtc, int Count, DateTime RetryAfterUtc);
@@ -58,7 +74,7 @@ internal sealed class GameUploader(
 
     private async Task CheckAccountAsync(string k, string root, string account)
     {
-        var path = SavedFiles.PathFor(Path.Combine(root, "WTF", "Account", account));
+        var path = Path.Combine(root, "WTF", "Account", account, "SavedVariables", kind.FileName);
         var file = new FileInfo(path);
         if (!file.Exists)
         {
@@ -67,7 +83,7 @@ internal sealed class GameUploader(
         }
         var modified = file.LastWriteTimeUtc;
         failures.TryGetValue(account, out var failed);
-        var state = SavedFiles.Check(modified, settings.Uploaded.GetValueOrDefault(account), now(),
+        var state = SavedFiles.Check(modified, kind.Uploaded(settings).GetValueOrDefault(account), now(),
             failed is not null && failed.ModifiedUtc == modified ? failed.RetryAfterUtc : null);
         switch (state)
         {
@@ -82,18 +98,18 @@ internal sealed class GameUploader(
 
     private async Task UploadAsync(string k, string account, FileInfo file, DateTime modified)
     {
-        JsonObject? payload;
+        Dictionary<string, JsonNode?> variables;
         try
         {
-            if (file.Length > SavedFiles.MaxFileBytes)
+            if (file.Length > kind.MaxBytes)
             {
-                Stop(account, modified, "The saved file is over 20 MB. Not sending it.");
+                Stop(account, modified, $"The saved file is over {kind.MaxBytes / (1024 * 1024)} MB. Not sending it.");
                 return;
             }
             // The game may still have the file open: read it alongside.
             using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var reader = new StreamReader(stream, Encoding.UTF8);
-            payload = SavedFiles.Payload(LuaTable.Parse(reader.ReadToEnd()));
+            variables = LuaTable.Parse(reader.ReadToEnd());
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -106,25 +122,29 @@ internal sealed class GameUploader(
             return;
         }
 
-        if (payload is null)
-        {
-            Done(account, modified, "No characters recorded yet.");
-            return;
-        }
-        var result = await api.UploadAsync(k, payload, CancellationToken.None);
+        var sent = await kind.Send(api, k, settings, variables, now());
         if (key() != k) return;
-        switch (result.Failure)
+        switch (sent.Failure)
         {
-            case null: Done(account, modified, Summary(result)); break;
+            case null: Done(account, modified, sent.Text); break;
             case "unlinked": unlinked(); break;
-            case "too_large":
-                Stop(account, modified, "The saved file is too big to send (over about 1 MB). Will try again after the next save.");
-                break;
-            case "rejected":
-                Stop(account, modified, "Raid Hub rejected the saved file. Will try again after the next save.");
-                break;
-            default: Retry(account, modified, "Couldn't reach Raid Hub."); break;
+            case "too_large" or "rejected": Stop(account, modified, sent.Text); break;
+            default: Retry(account, modified, sent.Text); break;
         }
+    }
+
+    /// <summary>The addon's saved data (WGA-Raid-Hub #1998), as <see cref="SavedFiles.Kind"/> sends it.</summary>
+    internal static async Task<Sent> SendGameData(SyncApi api, string k, Dictionary<string, JsonNode?> variables)
+    {
+        if (SavedFiles.Payload(variables) is not { } payload) return new(null, "No characters recorded yet.");
+        var result = await api.UploadAsync(k, payload, CancellationToken.None);
+        return result.Failure switch
+        {
+            null => new(null, Summary(result)),
+            "too_large" => new("too_large", "The saved file is too big to send (over about 1 MB). Will try again after the next save."),
+            "rejected" => new("rejected", "Raid Hub rejected the saved file. Will try again after the next save."),
+            var f => new(f, "Couldn't reach Raid Hub."),
+        };
     }
 
     internal static string Summary(UploadResult result)
@@ -141,7 +161,7 @@ internal sealed class GameUploader(
 
     private void Done(string account, DateTime modified, string text)
     {
-        settings.Uploaded[account] = modified.Ticks;
+        kind.Uploaded(settings)[account] = modified.Ticks;
         settings.LastUploadUtc = now();
         failures.Remove(account);
         Say(account, text);
