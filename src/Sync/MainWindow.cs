@@ -315,8 +315,8 @@ public sealed class MainWindow : Form
 
         Line("From the game", Theme.Strong, top: 16);
         Line("Sent a few seconds after you log out or /reload.", color: t.TextMuted);
-        if (!app.IsLinked) Line("Link to Raid Hub first (Overview).");
-        else if (app.Settings.Accounts.Count == 0) Line("Pick a game account on Game accounts.");
+        if (!app.IsLinked) Line("Link to Raid Hub on Overview first.");
+        else if (app.Settings.Accounts.Count == 0) Line("Tick a game account under Game accounts.");
         else
             foreach (var account in app.Settings.Accounts.Order(StringComparer.OrdinalIgnoreCase))
             {
@@ -328,13 +328,6 @@ public sealed class MainWindow : Form
                 }
                 else Line("Checking...", color: t.TextMuted);
             }
-    }
-
-    /// <summary>"12:18 PM" for today, "Dec 1, 12:18 PM" for any other day.</summary>
-    internal static string When(DateTime utc)
-    {
-        var local = utc.ToLocalTime();
-        return local.Date == DateTime.Today ? local.ToString("h:mm tt") : local.ToString("MMM d, h:mm tt");
     }
 
     /// <summary>"12:18 PM" for today, "Dec 1, 12:18 PM" for any other day.</summary>
