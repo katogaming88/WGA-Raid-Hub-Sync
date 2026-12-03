@@ -187,4 +187,30 @@ public sealed class LootHistoryTests : IDisposable
         await uploader.CheckAsync();
         Assert.Equal([1L, 1L, 2L], sent.Select(s => s.GetProperty("teamId").GetInt64()));
     }
+
+    [Fact]
+    public async Task ATeamTickedWhileASendIsOutStillGetsTheFile()
+    {
+        settings.Teams.Remove(2);
+        Write(History);
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        answer = team =>
+        {
+            if (sent.Count == 1) { entered.Set(); release.Wait(TimeSpan.FromSeconds(10)); }
+            return Inserted(1);
+        };
+        var uploader = Uploader();
+        var first = Task.Run(uploader.CheckAsync);
+        Assert.True(entered.Wait(TimeSpan.FromSeconds(10)));
+        settings.Teams.Add(2);
+        uploader.SendAgain();
+        release.Set();
+        await first;
+        Assert.False(settings.LootUploaded.ContainsKey("ACCOUNT1"));
+
+        await uploader.CheckAsync();
+        Assert.Equal([1L, 1L, 2L], sent.Select(s => s.GetProperty("teamId").GetInt64()));
+        Assert.True(settings.LootUploaded.ContainsKey("ACCOUNT1"));
+    }
 }

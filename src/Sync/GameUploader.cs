@@ -40,6 +40,8 @@ internal sealed class GameUploader(
     private readonly Dictionary<string, UploadStatus> status = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Failure> failures = new(StringComparer.OrdinalIgnoreCase);
     private bool running;
+    // Moves on each SendAgain(), so a send already out when it was asked doesn't mark the file sent.
+    private int resends;
 
     public IReadOnlyDictionary<string, UploadStatus> Status => status;
 
@@ -56,6 +58,7 @@ internal sealed class GameUploader(
     /// </summary>
     public void SendAgain()
     {
+        resends++;
         kind.Uploaded(settings).Clear();
         failures.Clear();
     }
@@ -132,8 +135,11 @@ internal sealed class GameUploader(
             return;
         }
 
+        var asked = resends;
         var sent = await kind.Send(api, k, settings, variables, now());
         if (key() != k) return;
+        // Sent with what was picked before a resend was asked (a team ticked meanwhile): the next check sends it again.
+        if (resends != asked) return;
         switch (sent.Failure)
         {
             case null: Done(account, modified, sent.Text); break;
