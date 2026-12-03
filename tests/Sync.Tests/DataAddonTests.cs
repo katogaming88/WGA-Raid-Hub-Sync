@@ -288,6 +288,6 @@ public sealed class DataAddonTests : IDisposable
         Assert.Contains("already up to date", TrayApp.Describe(new(DataWrite.Unchanged, 3), "Phoenix"));
         Assert.Contains(@"C:\x\Data.lua", TrayApp.Describe(new(DataWrite.Foreign, 0, @"C:\x\Data.lua"), "Phoenix"));
         Assert.Contains("Update Sync", TrayApp.Describe(new(DataWrite.UnknownFormat), "Phoenix"));
-        Assert.Contains("keeps what it has", TrayApp.Describe(new(DataWrite.Failed, 0, "disk full"), "Phoenix"));
+        Assert.Contains("hasn't changed", TrayApp.Describe(new(DataWrite.Failed, 0, "disk full"), "Phoenix"));
     }
 }

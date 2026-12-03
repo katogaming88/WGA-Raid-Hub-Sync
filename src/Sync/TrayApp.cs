@@ -108,22 +108,22 @@ public sealed class TrayApp : ApplicationContext
         List<string> items = [];
         if (!linked)
             items.Add(keyRefused
-                ? "Raid Hub signed this computer out. It was unlinked, or you left the loot council. Link it again."
+                ? "Signed out of Raid Hub. This computer was unlinked, or you're no longer on a loot council. Link it again."
                 : "Link to Raid Hub to get started.");
         else if (teamsTicked == 0)
-            items.Add("No teams ticked. Pick them on Teams.");
+            items.Add("No teams ticked. Tick them under Teams.");
         if (folder is null)
             items.Add(savedFolder is not null
-                ? $"Can't find the game folder ({savedFolder}). Plug in its drive or choose another."
-                : "Couldn't find World of Warcraft. Choose its folder on Game accounts.");
+                ? $"Can't find the game folder ({savedFolder}). Connect its drive or choose another."
+                : "Couldn't find World of Warcraft. Choose its folder under Game accounts.");
         else if (accountsTicked == 0)
-            items.Add("No game accounts ticked. Pick them on Game accounts.");
+            items.Add("No game accounts ticked. Tick them under Game accounts.");
         return items;
     }
 
     /// <summary>The one-line status in the tray menu and at the top of Overview.</summary>
     public string Status =>
-        Linking ? "Waiting for approval in your browser"
+        Linking ? "Waiting for you to approve in the browser"
         : !IsLinked ? (Settings.KeyRefused ? "Signed out of Raid Hub" : "Not linked to Raid Hub")
         : Folder is null ? "Game folder not found"
         : "Linked to Raid Hub";
@@ -165,11 +165,11 @@ public sealed class TrayApp : ApplicationContext
         }
         catch (OperationCanceledException)
         {
-            LinkNote = "Link timed out or was cancelled.";
+            LinkNote = "Link timed out or was cancelled. Try again.";
         }
         catch (Exception e) when (e is Win32Exception or SocketException)
         {
-            LinkNote = "Couldn't open your browser.";
+            LinkNote = "Couldn't open your browser. Try again.";
         }
         finally
         {
@@ -187,9 +187,9 @@ public sealed class TrayApp : ApplicationContext
 
     internal static string LinkFailure(string? error) => error switch
     {
-        "expired" => "That approval expired. Try again.",
+        "expired" => "That approval expired or was already used. Try again.",
         "wrong_secret" => "Linking failed. Try again.",
-        _ => "Couldn't reach Raid Hub. Check your connection.",
+        _ => "Couldn't reach Raid Hub. Check your connection and try again.",
     };
 
     public void CancelLink() => linking?.Cancel();
@@ -276,8 +276,8 @@ public sealed class TrayApp : ApplicationContext
     {
         var used = key;
         if (used is null || writingPriority) return;
-        if (PriorityTeamId is not { } team) { SayPriority("Tick a team on Teams to put its priority in the game."); return; }
-        if (Folder is null) { SayPriority("Can't find World of Warcraft. Choose its folder on Game accounts."); return; }
+        if (PriorityTeamId is not { } team) { SayPriority("Tick a team under Teams to put its priority data in the game."); return; }
+        if (Folder is null) { SayPriority("Couldn't find World of Warcraft. Choose its folder under Game accounts."); return; }
         var name = Teams?.FirstOrDefault(t => t.Id == team)?.Name ?? "the team";
 
         writingPriority = true;
@@ -295,8 +295,8 @@ public sealed class TrayApp : ApplicationContext
             }
             note = result.Failure switch
             {
-                "forbidden" => $"Raid Hub won't give this computer the priority for {name} anymore. Pick another team, or ask for loot council access.",
-                not null => "Couldn't reach Raid Hub. The game keeps what it has.",
+                "forbidden" => $"You no longer have access to priority data for {name}. Pick another team, or ask for loot council access.",
+                not null => "Couldn't reach Raid Hub. Your in-game priority data hasn't changed.",
                 _ => Describe(DataAddon.Write(Path.Combine(Folder, "Interface", "AddOns"), result.Export!.Value), name),
             };
         }
@@ -316,11 +316,11 @@ public sealed class TrayApp : ApplicationContext
 
     internal static string Describe(DataWriteResult result, string team) => result.Outcome switch
     {
-        DataWrite.Written => $"Wrote priority for {team} (revision {result.Revision}). It loads at your next login or /reload.",
-        DataWrite.Unchanged => $"Priority for {team} is already up to date (revision {result.Revision}).",
-        DataWrite.Foreign => $"Left {result.Detail} alone because Sync didn't write it. Move or delete it to let Sync write priority.",
-        DataWrite.UnknownFormat => "Raid Hub sent priority in a format this Sync doesn't know. Update Sync.",
-        _ => $"Couldn't write priority ({result.Detail}). The game keeps what it has.",
+        DataWrite.Written => $"Wrote priority data for {team} (revision {result.Revision}). It loads at your next login or /reload.",
+        DataWrite.Unchanged => $"Priority data for {team} is already up to date (revision {result.Revision}).",
+        DataWrite.Foreign => $"{result.Detail} wasn't made by Sync, so it was left alone. Move or delete it, then press Write now.",
+        DataWrite.UnknownFormat => "This version of Sync can't read Raid Hub's priority data. Update Sync.",
+        _ => $"Couldn't write priority data ({result.Detail}). Your in-game priority data hasn't changed.",
     };
 
     /// <summary>The game accounts in the folder, or null when it can't be read.</summary>
@@ -353,7 +353,7 @@ public sealed class TrayApp : ApplicationContext
             if (Settings.TrayNoteShown) return;
             Settings.TrayNoteShown = true;
             Save();
-            Note("Still running. Open it from the tray icon (it may be under the ^ arrow).");
+            Note("Sync is still running. Click its tray icon to open it (it may be under the ^ arrow).");
         };
         window.Show();
     }

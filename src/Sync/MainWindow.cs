@@ -110,7 +110,7 @@ public sealed class MainWindow : Form
             case "Teams": Teams(); break;
             case "Game accounts": GameAccounts(); break;
             case "Uploads": Uploads(); break;
-            case "Activity": Line("Nothing yet."); break;
+            case "Activity": Line("No syncs yet."); break;
             case "Settings": SettingsPage(); break;
         }
         body.Controls.OfType<ButtonBase>().FirstOrDefault(c => c.Text == focused)?.Focus();
@@ -202,8 +202,8 @@ public sealed class MainWindow : Form
         if (!app.IsLinked)
         {
             Line(app.Settings.KeyRefused
-                ? "Raid Hub signed this computer out. Link it again from Overview."
-                : "Link to Raid Hub first (Overview).");
+                ? "Signed out of Raid Hub. Link again from Overview."
+                : "Link to Raid Hub on Overview first.");
             return;
         }
         // Read fresh each time the page opens. Render runs again as this reads, so it asks only once.
@@ -286,8 +286,8 @@ public sealed class MainWindow : Form
         if (ticked.Count == 0) return;
         body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
         body.Controls.Add(Rule());
-        Line("Priority in the game", Theme.Strong, top: 16);
-        Line("The game holds one team's priority at a time. It loads at your next login or /reload.", color: t.TextMuted);
+        Line("In-game priority data", Theme.Strong, top: 16);
+        Line("The game holds one team's priority data at a time. It loads at your next login or /reload.", color: t.TextMuted);
         if (ticked.Count == 1) Line(ticked[0].Name);
         else
         {
@@ -307,8 +307,8 @@ public sealed class MainWindow : Form
 
     private void Uploads()
     {
-        Line("Priority in the game", Theme.Strong);
-        Line(app.PriorityNote ?? (app.IsLinked ? "Not written yet." : "Link to Raid Hub first (Overview)."));
+        Line("In-game priority data", Theme.Strong);
+        Line(app.PriorityNote ?? (app.IsLinked ? "Not written yet." : "Link to Raid Hub on Overview first."));
         if (app.PriorityAt is { } at) Line(When(at), color: t.TextMuted);
         body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
         body.Controls.Add(Rule());
