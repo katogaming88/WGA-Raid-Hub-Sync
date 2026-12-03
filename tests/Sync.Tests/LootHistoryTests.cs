@@ -34,7 +34,7 @@ public sealed class LootHistoryTests : IDisposable
             return answer(json.GetProperty("teamId").GetInt64());
         });
         return new GameUploader(new SyncApi(new HttpClient(stub), "https://x/sync"), settings, () => "device-key", () => root,
-            unlinked: () => unlinkedCalls++, save: () => { }, changed: () => { }, () => now, LootHistory.Kind);
+            unlinked: () => unlinkedCalls++, save: () => { }, changed: () => { }, () => now, LootHistory.Kind(id => id == 2 ? "Hellfire Rollers" : null));
     }
 
     private void Write(string lua)
@@ -125,7 +125,7 @@ public sealed class LootHistoryTests : IDisposable
         var uploader = Uploader();
         await uploader.CheckAsync();
         Assert.Equal(2, sent.Count);
-        Assert.Equal("Nothing new for your teams. One team turned it down: Loot Import there may be set to the team leader only.",
+        Assert.Equal("Nothing new for your teams. Not sent to Hellfire Rollers: only the team leader can import loot there.",
             uploader.Status["ACCOUNT1"].Text);
         Assert.True(settings.LootUploaded.ContainsKey("ACCOUNT1"));
     }

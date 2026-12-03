@@ -72,25 +72,29 @@ internal static partial class LootHistory
         return row;
     }
 
-    public static readonly SavedKind Kind = new(FileName, 64 * 1024 * 1024, s => s.LootUploaded, SendAsync);
+    /// <summary>The loot history's kind; teamName names a team that turns it down (null when not known).</summary>
+    public static SavedKind Kind(Func<long, string?> teamName) => new(FileName, 64 * 1024 * 1024, s => s.LootUploaded,
+        (api, k, settings, variables, now) => SendAsync(api, k, settings, variables, now, teamName));
 
     /// <summary>
     /// The last <see cref="Days"/> days of awards, to every ticked team. Each team keeps only its own roster's entries,
     /// so one officer on two teams sends both teams' nights without sorting them here.
     /// </summary>
-    internal static async Task<Sent> SendAsync(SyncApi api, string k, Settings settings, Dictionary<string, JsonNode?> variables, DateTime nowUtc)
+    internal static async Task<Sent> SendAsync(SyncApi api, string k, Settings settings, Dictionary<string, JsonNode?> variables, DateTime nowUtc,
+        Func<long, string?> teamName)
     {
         var rows = Rows(variables, nowUtc.ToLocalTime().Date.AddDays(-Days));
         if (rows.Count == 0) return new(null, $"No loot in the last {Days} days.");
         if (settings.Teams.Count == 0) return new("rejected", "Tick a team under Teams to send loot.");
-        int added = 0, refused = 0;
+        var added = 0;
+        var refused = new List<string>();
         foreach (var team in settings.Teams.ToList())
         {
             var result = await api.LootAsync(k, team, rows, CancellationToken.None);
             switch (result.Failure)
             {
                 case null: added += result.Inserted; break;
-                case "forbidden": refused++; break;
+                case "forbidden": refused.Add(teamName(team) ?? "one of your teams"); break;
                 case "unlinked": return new("unlinked", "");
                 case "rejected": return new("rejected", "Raid Hub rejected the loot history. Will try again after the next save.");
                 // A team that went through is sent again with the rest; Raid Hub skips what it already has.
@@ -98,8 +102,8 @@ internal static partial class LootHistory
             }
         }
         var text = added > 0 ? $"Added {added} loot entr{(added == 1 ? "y" : "ies")}." : "Nothing new for your teams.";
-        if (refused > 0)
-            text += $" {(refused == 1 ? "One team" : $"{refused} teams")} turned it down: Loot Import there may be set to the team leader only.";
+        if (refused.Count > 0)
+            text += $" Not sent to {string.Join(" or ", refused)}: only the team leader can import loot there.";
         return new(null, text);
     }
 

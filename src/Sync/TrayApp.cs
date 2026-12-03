@@ -96,7 +96,7 @@ public sealed class TrayApp : ApplicationContext
         uploader = new GameUploader(api, Settings, () => key, () => Folder,
             unlinked: () => { Forget(); Settings.KeyRefused = true; Save(); }, Save, () => Changed?.Invoke());
         lootUploader = new GameUploader(api, Settings, () => key, () => Folder,
-            unlinked: () => { Forget(); Settings.KeyRefused = true; Save(); }, Save, () => Changed?.Invoke(), kind: LootHistory.Kind);
+            unlinked: () => { Forget(); Settings.KeyRefused = true; Save(); }, Save, () => Changed?.Invoke(), kind: LootHistory.Kind(id => Teams?.FirstOrDefault(t => t.Id == id)?.Name));
         uploadTimer.Tick += (_, _) => _ = CheckUploadsAsync();
         uploadTimer.Start();
         _ = CheckUploadsAsync();
