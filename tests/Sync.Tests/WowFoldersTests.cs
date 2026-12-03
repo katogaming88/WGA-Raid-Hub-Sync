@@ -107,8 +107,8 @@ public sealed class WowFoldersTests : IDisposable
     {
         Assert.Empty(TrayApp.NeedsALook(@"C:\wow", @"C:\wow", accountsTicked: 1));
         Assert.Contains("No game accounts ticked", TrayApp.NeedsALook(@"C:\wow", @"C:\wow", 0)[0]);
-        Assert.Contains("wasn't found", TrayApp.NeedsALook(null, null, 0)[0]);
-        Assert.Contains(@"isn't there: D:\wow", TrayApp.NeedsALook(null, @"D:\wow", 3)[0]);
+        Assert.Contains("Couldn't find World of Warcraft", TrayApp.NeedsALook(null, null, 0)[0]);
+        Assert.Contains(@"Can't find the game folder (D:\wow)", TrayApp.NeedsALook(null, @"D:\wow", 3)[0]);
     }
 
     [Fact]
