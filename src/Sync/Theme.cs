@@ -31,7 +31,8 @@ public sealed record Theme(
 
     private static Color Hex(string hex) => ColorTranslator.FromHtml(hex);
 
-    // The site's font, shipped beside the exe (Fonts\, SIL Open Font License). Static Regular and SemiBold
+    // The site's font, built into the exe (Fonts\, SIL Open Font License, its OFL.txt built in too) so the
+    // download is one file. Static Regular and SemiBold
     // files because GDI can't pick weights out of the variable font. Segoe UI, the site's own fallback,
     // if they can't be loaded.
     private static readonly PrivateFontCollection fonts = LoadFonts();
@@ -54,11 +55,17 @@ public sealed record Theme(
         var collection = new PrivateFontCollection();
         foreach (var file in new[] { "Onest-Regular.ttf", "Onest-SemiBold.ttf" })
         {
-            var path = Path.Combine(AppContext.BaseDirectory, "Fonts", file);
-            if (!File.Exists(path)) continue;
-            collection.AddFontFile(path);
+            using var stream = typeof(Theme).Assembly.GetManifestResourceStream($"Fonts.{file}");
+            if (stream is null) continue;
+            var bytes = new byte[stream.Length];
+            stream.ReadExactly(bytes);
+            // Both GDI+ and GDI read the font from this memory for as long as the app runs, so it is never freed.
+            var data = Marshal.AllocCoTaskMem(bytes.Length);
+            Marshal.Copy(bytes, 0, data, bytes.Length);
+            collection.AddMemoryFont(data, bytes.Length);
             // WinForms labels draw with GDI, which only sees fonts added this way too.
-            _ = AddFontResourceEx(path, FrPrivate, IntPtr.Zero);
+            uint added = 0;
+            _ = AddFontMemResourceEx(data, (uint)bytes.Length, IntPtr.Zero, ref added);
         }
         return collection;
     }
@@ -66,10 +73,8 @@ public sealed record Theme(
     private static Font Make(string family, string fallback, float size) =>
         fonts.Families.FirstOrDefault(f => f.Name == family) is { } found ? new(found, size) : new(fallback, size);
 
-    private const int FrPrivate = 0x10;
-
-    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
-    private static extern int AddFontResourceEx(string path, int flags, IntPtr reserved);
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr AddFontMemResourceEx(IntPtr data, uint length, IntPtr reserved, ref uint added);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
