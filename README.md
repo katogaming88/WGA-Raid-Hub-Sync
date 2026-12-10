@@ -14,11 +14,9 @@ can't reach the internet, so Sync does that part:
 
 Sync runs on Windows 10 or 11. You don't need anything else installed.
 
-1. **Download it:** [WGA-Raid-Hub-Sync-windows.zip](https://github.com/katogaming88/WGA-Raid-Hub-Sync/releases/latest/download/WGA-Raid-Hub-Sync-windows.zip),
-   always the newest version.
-2. **Unzip it** somewhere you'll keep it, such as `Documents\WGA Raid Hub Sync`.
-   Keep the `Fonts` folder next to the app.
-3. **Open `WGA Raid Hub Sync.exe`.**
+1. **Download it:** [WGA-Raid-Hub-Sync.exe](https://github.com/katogaming88/WGA-Raid-Hub-Sync/releases/latest/download/WGA-Raid-Hub-Sync.exe),
+   always the newest version. It's the whole app, one file.
+2. **Move it** somewhere you'll keep it, such as `Documents`, and open it.
 
 ### "Windows protected your PC"
 

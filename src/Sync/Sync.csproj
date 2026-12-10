@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Sync.Tests"/>
-    <None Include="Fonts\*" CopyToOutputDirectory="PreserveNewest"/>
+    <EmbeddedResource Include="Fonts\*" LogicalName="Fonts.%(Filename)%(Extension)"/>
     <EmbeddedResource Include="Sync.ico" LogicalName="Sync.ico"/>
   </ItemGroup>
 

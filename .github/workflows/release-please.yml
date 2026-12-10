@@ -30,14 +30,16 @@ jobs:
         if: ${{ steps.release.outputs.pr }}
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
-        run: gh workflow run ci.yml --repo "${{ github.repository }}" --ref "$BRANCH"
+          # Read in the shell: GitHub evaluates env before the if, and fromJSON of the empty
+          # output a release run leaves failed the job (0.3.0 shipped no download).
+          PR: ${{ steps.release.outputs.pr }}
+        run: gh workflow run ci.yml --repo "${{ github.repository }}" --ref "$(jq -r .headBranchName <<< "$PR")"
 
-  # #21: each release carries a build an officer can download and run, a zip with
-  # the exe (self-contained, so no .NET install) and its Fonts folder. Unsigned
-  # for now (#5); the README's install steps cover Windows' warning. The name
-  # never changes, so releases/latest/download/WGA-Raid-Hub-Sync-windows.zip
-  # always fetches the newest build (the site's Download button uses it).
+  # #21: each release carries the app as one exe an officer downloads and opens:
+  # self-contained (no .NET install), the fonts built in. Unsigned for now (#5);
+  # the README's install steps cover Windows' warning. The name never changes, so
+  # releases/latest/download/WGA-Raid-Hub-Sync.exe always fetches the newest
+  # (the site's Download button uses it, #2116 in the main repo).
   attach-build:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created }}
@@ -51,12 +53,11 @@ jobs:
           dotnet-version: "10.0.x"
       - name: Publish
         run: dotnet publish src/Sync -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish
-      - name: Zip and attach to the release
+      - name: Attach to the release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: |
-          $zip = "WGA-Raid-Hub-Sync-windows.zip"
-          Compress-Archive -Path publish/* -DestinationPath $zip
-          gh release upload $env:TAG $zip --clobber --repo "${{ github.repository }}"
+          Move-Item "publish/WGA Raid Hub Sync.exe" WGA-Raid-Hub-Sync.exe
+          gh release upload $env:TAG WGA-Raid-Hub-Sync.exe --clobber --repo "${{ github.repository }}"
