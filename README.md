@@ -10,6 +10,43 @@ can't reach the internet, so Sync does that part:
 - **Out of the game:** after you log out, uploads what the in-game addon
   saved (vault, crests, bonus rolls) and RCLootCouncil's loot history.
 
+## Install
+
+Sync runs on Windows 10 or 11. You don't need anything else installed.
+
+1. **Download it:** [WGA-Raid-Hub-Sync-windows.zip](https://github.com/katogaming88/WGA-Raid-Hub-Sync/releases/latest/download/WGA-Raid-Hub-Sync-windows.zip),
+   always the newest version.
+2. **Unzip it** somewhere you'll keep it, such as `Documents\WGA Raid Hub Sync`.
+   Keep the `Fonts` folder next to the app.
+3. **Open `WGA Raid Hub Sync.exe`.**
+
+### "Windows protected your PC"
+
+The first time you open it, Windows will probably show a blue screen saying
+**Windows protected your PC**, with only a **Don't run** button.
+
+That's expected. Windows shows it for any app it hasn't seen many people run,
+unless the app is signed with a paid certificate. Sync is new and not signed
+yet. It's the app built from this repo, by the same people as Raid Hub.
+
+To open it:
+
+1. Click **More info**.
+2. Click **Run anyway**.
+
+Windows remembers your choice, so you only do this once for each version.
+
+### After it opens
+
+1. On **Overview**, choose **Link to Raid Hub**. The site opens in your
+   browser; press **Approve** there.
+2. On **Teams**, tick the teams you sync for.
+3. Sync looks for your World of Warcraft folder. If it can't find it, choose
+   it yourself. Then on **Game accounts**, tick the accounts to sync.
+
+Sync keeps running in the tray when you close its window. Quit from the tray
+icon closes it for good.
+
 It works alongside two other pieces:
 
 | Piece | What it is |

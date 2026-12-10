@@ -12,6 +12,9 @@ permissions:
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
@@ -29,3 +32,31 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
         run: gh workflow run ci.yml --repo "${{ github.repository }}" --ref "$BRANCH"
+
+  # #21: each release carries a build an officer can download and run, a zip with
+  # the exe (self-contained, so no .NET install) and its Fonts folder. Unsigned
+  # for now (#5); the README's install steps cover Windows' warning. The name
+  # never changes, so releases/latest/download/WGA-Raid-Hub-Sync-windows.zip
+  # always fetches the newest build (the site's Download button uses it).
+  attach-build:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Publish
+        run: dotnet publish src/Sync -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish
+      - name: Zip and attach to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          $zip = "WGA-Raid-Hub-Sync-windows.zip"
+          Compress-Archive -Path publish/* -DestinationPath $zip
+          gh release upload $env:TAG $zip --clobber --repo "${{ github.repository }}"
