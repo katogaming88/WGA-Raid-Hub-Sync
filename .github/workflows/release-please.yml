@@ -35,7 +35,9 @@ jobs:
 
   # #21: each release carries a build an officer can download and run, a zip with
   # the exe (self-contained, so no .NET install) and its Fonts folder. Unsigned
-  # for now (#5); the README's install steps cover Windows' warning.
+  # for now (#5); the README's install steps cover Windows' warning. The name
+  # never changes, so releases/latest/download/WGA-Raid-Hub-Sync-windows.zip
+  # always fetches the newest build (the site's Download button uses it).
   attach-build:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created }}
@@ -55,6 +57,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: |
-          $zip = "WGA-Raid-Hub-Sync-$env:TAG-windows.zip"
+          $zip = "WGA-Raid-Hub-Sync-windows.zip"
           Compress-Archive -Path publish/* -DestinationPath $zip
           gh release upload $env:TAG $zip --clobber --repo "${{ github.repository }}"
