@@ -20,7 +20,7 @@ Sync runs on Windows 10 or 11. You don't need anything else installed.
 
 ### "Windows protected your PC"
 
-The first time you open it, Windows will probably show a blue screen saying
+The first time you open it, Windows will probably show a screen saying
 **Windows protected your PC**, with only a **Don't run** button.
 
 That's expected. Windows shows it for any app it hasn't seen many people run,
@@ -30,7 +30,18 @@ yet. It's the app built from this repo, by the same people as Raid Hub.
 To open it:
 
 1. Click **More info**.
+
+   <img src="docs/install/1-more-info.png" alt="Windows protected your PC, with More info marked" width="400">
+
 2. Click **Run anyway**.
+
+   <img src="docs/install/2-run-anyway.png" alt="The same screen after More info, with Run anyway marked" width="400">
+
+3. Some PCs then say **The app you're trying to install isn't a
+   Microsoft-verified app**. Click **Install anyway**. Nothing is installed:
+   Sync just opens.
+
+   <img src="docs/install/3-install-anyway.png" alt="The app isn't a Microsoft-verified app, with Install anyway marked" width="400">
 
 Windows remembers your choice, so you only do this once for each version.
 
