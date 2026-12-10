@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.3.0...v0.4.0) (2026-12-10)
+
+
+### Features
+
+* each release is one exe to download and open, and the release job no longer fails ([#23](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/23)) ([94f8b93](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/94f8b93080dbc52da3890cbf1a36f853082931a2))
+* each release is one exe to download and open, and the release job no longer fails ([#24](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/24)) ([94f8b93](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/94f8b93080dbc52da3890cbf1a36f853082931a2))
+
 ## [0.3.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.2.0...v0.3.0) (2026-12-10)
 
 
