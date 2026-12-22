@@ -17,7 +17,7 @@ internal readonly record struct DataWriteResult(DataWrite Outcome, int Revision 
 /// addon reads at the next login or /reload (addon #61). The two files it writes carry a marker, and Sync only
 /// ever overwrites a file carrying it, so nothing an officer or another addon put there is touched.
 /// The contract with the main addon (Modules/dataImport.lua): the Lua file sets one global,
-/// WGA_RaidHub_Data = { revision, generatedAt (epoch seconds), data = { players, priority, statusLabels } }.
+/// WGA_RaidHub_Data = { revision, generatedAt (epoch seconds), data = { players, priority, statusLabels, team } }.
 /// </summary>
 internal static partial class DataAddon
 {
@@ -54,7 +54,7 @@ internal static partial class DataAddon
     {
         var players = new JsonObject();
         var priority = new JsonObject();
-        JsonNode? labels = null;
+        JsonNode? labels = null, team = null;
         var tracks = export.GetProperty("tracks");
         foreach (var track in new[] { "Hero", "Myth" })
         {
@@ -71,9 +71,13 @@ internal static partial class DataAddon
                 }
             if (labels is null && part.TryGetProperty("statusLabels", out var l) && l.ValueKind == JsonValueKind.Object)
                 labels = JsonNode.Parse(l.GetRawText());
+            // Which team the data is for (RCPL #99): the addon keeps each team's data apart by it.
+            if (team is null && part.TryGetProperty("team", out var t) && t.ValueKind == JsonValueKind.Object)
+                team = JsonNode.Parse(t.GetRawText());
         }
         var data = new JsonObject { ["players"] = players, ["priority"] = priority };
         if (labels is not null) data["statusLabels"] = labels;
+        if (team is not null) data["team"] = team;
         return data;
     }
 

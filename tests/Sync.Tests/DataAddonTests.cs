@@ -25,7 +25,7 @@ public sealed class DataAddonTests : IDisposable
         {"formatVersion":@@FORMAT@@,"writtenAt":"@@WRITTEN@@","teamId":1,"season":"MID2","tracks":{
           "Hero":{"players":{"Kato-Stormrage":{"helm":{"bis":[123]}},"R\u00ed-Stormrage":{"neck":{"bis":[456]}}},
                   "priority":{"123":{"H":@@HERO@@,"H_status":["bis"]},"789":{"H":["R\u00ed-Stormrage"]}},
-                  "statusLabels":{"bis":"BiS"}},
+                  "statusLabels":{"bis":"BiS"},"team":{"id":1,"name":"Phoenix"}},
           "Myth":{"players":{"Kato-Stormrage":{"helm":{"bis":[123]}}},
                   "priority":{"123":{"M":["Kato-Stormrage"],"M_status":["bis"]}},
                   "statusLabels":{"bis":"BiS"}}}}
@@ -44,6 +44,8 @@ public sealed class DataAddonTests : IDisposable
         Assert.Equal(["H", "H_status", "M", "M_status"], item.Select(p => p.Key).Order(StringComparer.Ordinal));
         Assert.Equal("BiS", (string)data["statusLabels"]!["bis"]!);
         Assert.NotNull(data["priority"]!["789"]!["H"]);
+        Assert.Equal("Phoenix", (string)data["team"]!["name"]!);
+        Assert.Equal(1, (int)data["team"]!["id"]!);
     }
 
     [Fact]
