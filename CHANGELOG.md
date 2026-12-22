@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.4.0...v0.4.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* keep which team the priority data is for ([#29](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/29)) ([e208d87](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/e208d87fdf67d6a2b534d8640775a61cc74105a7))
+* keep which team the priority data is for, so the addon files it under that team ([e208d87](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/e208d87fdf67d6a2b534d8640775a61cc74105a7))
+
 ## [0.4.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.3.0...v0.4.0) (2026-12-10)
 
 
