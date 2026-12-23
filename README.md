@@ -17,7 +17,7 @@ Sync runs on Windows 10 or 11. You don't need anything else installed.
 1. **Download it:** [WGA-Raid-Hub-Sync-Setup.exe](https://github.com/katogaming88/WGA-Raid-Hub-Sync/releases/latest/download/WGA-Raid-Hub-Sync-Setup.exe),
    always the newest version.
 2. **Run it.** Sync installs for your Windows user (no administrator
-   password) and opens. It's in the Start menu, and in Windows Settings,
+   password) and opens. It's in the Start menu, and in Windows Settings >
    Apps, where you can uninstall it.
 
 To update, run the newest setup the same way: it installs over the old
