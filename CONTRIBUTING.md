@@ -59,7 +59,9 @@ tag.
   a `fix:` to the next patch (0.1.0 to 0.1.1).
 - Merging the release pull request tags `vX.Y.Z`, publishes a GitHub
   release, and sets `<Version>` in `src/Sync/Sync.csproj`, which the window
-  shows. The installer and auto-update come with #5.
+  shows. Each release carries the setup program
+  (`WGA-Raid-Hub-Sync-Setup.exe`, built by `installer/build.ps1` from
+  `installer/Setup.iss`) and the plain exe; auto-update comes with #5.
 - To pick a version yourself, put `Release-As: X.Y.Z` as a footer in a
   commit on `main`.
 - The release pull request is pushed by GitHub Actions, which can't start CI

@@ -14,13 +14,26 @@ can't reach the internet, so Sync does that part:
 
 Sync runs on Windows 10 or 11. You don't need anything else installed.
 
-1. **Download it:** [WGA-Raid-Hub-Sync.exe](https://github.com/katogaming88/WGA-Raid-Hub-Sync/releases/latest/download/WGA-Raid-Hub-Sync.exe),
-   always the newest version. It's the whole app, one file.
-2. **Move it** somewhere you'll keep it, such as `Documents`, and open it.
+1. **Download it:** [WGA-Raid-Hub-Sync-Setup.exe](https://github.com/katogaming88/WGA-Raid-Hub-Sync/releases/latest/download/WGA-Raid-Hub-Sync-Setup.exe),
+   always the newest version.
+2. **Run it.** Sync installs for your Windows user (no administrator
+   password) and opens. It's in the Start menu, and in Windows Settings,
+   Apps, where you can uninstall it.
+
+To update, run the newest setup the same way: it installs over the old
+version, and your settings and the link to Raid Hub stay. If Sync is
+running, setup asks you to quit it from the tray icon first. Uninstalling
+removes the app and its start-with-Windows entry; your settings stay in
+`%LOCALAPPDATA%\WGA Raid Hub Sync`.
+
+Rather not install? Each release also has [WGA-Raid-Hub-Sync.exe](https://github.com/katogaming88/WGA-Raid-Hub-Sync/releases/latest/download/WGA-Raid-Hub-Sync.exe),
+the same app as one file you can keep anywhere and open. If you move or
+replace it, Sync stops starting with Windows until you turn that on again
+under Settings.
 
 ### "Windows protected your PC"
 
-The first time you open it, Windows will probably show a screen saying
+The first time you run the setup, Windows will probably show a screen saying
 **Windows protected your PC**, with only a **Don't run** button.
 
 That's expected. Windows shows it for any app it hasn't seen many people run,
@@ -38,12 +51,12 @@ To open it:
    <img src="docs/install/2-run-anyway.png" alt="The same screen after More info, with Run anyway marked" width="400">
 
 3. Some PCs then say **The app you're trying to install isn't a
-   Microsoft-verified app**. Click **Install anyway**. Nothing is installed:
-   Sync just opens.
+   Microsoft-verified app**. Click **Install anyway**.
 
    <img src="docs/install/3-install-anyway.png" alt="The app isn't a Microsoft-verified app, with Install anyway marked" width="400">
 
 Windows remembers your choice, so you only do this once for each version.
+(The pictures below show the plain app's name; the setup's screens are the same.)
 
 ### After it opens
 

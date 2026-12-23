@@ -35,11 +35,12 @@ jobs:
           PR: ${{ steps.release.outputs.pr }}
         run: gh workflow run ci.yml --repo "${{ github.repository }}" --ref "$(jq -r .headBranchName <<< "$PR")"
 
-  # #21: each release carries the app as one exe an officer downloads and opens:
-  # self-contained (no .NET install), the fonts built in. Unsigned for now (#5);
-  # the README's install steps cover Windows' warning. The name never changes, so
-  # releases/latest/download/WGA-Raid-Hub-Sync.exe always fetches the newest
-  # (the site's Download button uses it, #2116 in the main repo).
+  # #21, #27: each release carries the app as a setup program an officer downloads and
+  # runs, and as the plain exe (self-contained, no .NET install, fonts built in). Unsigned
+  # for now (#5); the README's install steps cover Windows' warning. The names never
+  # change, so releases/latest/download/WGA-Raid-Hub-Sync-Setup.exe (and the plain
+  # exe's) always fetch the newest (the site's Download button uses one, #2116 in the
+  # main repo).
   attach-build:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created }}
@@ -51,8 +52,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - name: Publish
-        run: dotnet publish src/Sync -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish
+      - name: Publish and build the installer
+        shell: pwsh
+        run: ./installer/build.ps1
       - name: Attach to the release
         shell: pwsh
         env:
@@ -60,4 +62,4 @@ jobs:
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: |
           Move-Item "publish/WGA Raid Hub Sync.exe" WGA-Raid-Hub-Sync.exe
-          gh release upload $env:TAG WGA-Raid-Hub-Sync.exe --clobber --repo "${{ github.repository }}"
+          gh release upload $env:TAG WGA-Raid-Hub-Sync.exe installer-out/WGA-Raid-Hub-Sync-Setup.exe --clobber --repo "${{ github.repository }}"
