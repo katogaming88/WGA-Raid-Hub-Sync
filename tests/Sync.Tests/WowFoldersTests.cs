@@ -112,16 +112,27 @@ public sealed class WowFoldersTests : IDisposable
     }
 
     [Fact]
+    public void HiddenAccountsAreLeftOutOfTheVisibleList()
+    {
+        GameAccount[] all = [new("A", "a", []), new("B", "b", [])];
+
+        Assert.Equal(["A"], TrayApp.Visible(all, ["B"]).Select(a => a.Name));
+        Assert.Equal(2, TrayApp.Visible(all, []).Count);
+    }
+
+    [Fact]
     public void SettingsRoundTripAndSurviveABadFile()
     {
         var path = Path.Combine(root, "s", "settings.json");
-        new Settings { WowFolder = @"C:\x", Accounts = ["KATO#1"] }.TrySave(path);
+        new Settings { WowFolder = @"C:\x", Accounts = ["KATO#1"], HiddenAccounts = ["OLD"] }.TrySave(path);
         var loaded = Settings.Load(path);
         Assert.Equal(@"C:\x", loaded.WowFolder);
         Assert.Equal(["KATO#1"], loaded.Accounts);
+        Assert.Equal(["OLD"], loaded.HiddenAccounts);
 
         File.WriteAllText(path, """{ "WowFolder": null, "Accounts": null }""");
         Assert.Empty(Settings.Load(path).Accounts);
+        Assert.Empty(Settings.Load(path).HiddenAccounts);
 
         File.WriteAllText(path, "{ not json");
         Assert.Null(Settings.Load(path).WowFolder);

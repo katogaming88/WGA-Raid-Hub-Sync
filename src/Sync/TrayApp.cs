@@ -81,6 +81,7 @@ public sealed class TrayApp : ApplicationContext
         {
             // Ticks belong to the folder they were made in.
             Settings.Accounts.Clear();
+            Settings.HiddenAccounts.Clear();
             Settings.WowFolder = Folder;
             Save();
         }
@@ -360,6 +361,19 @@ public sealed class TrayApp : ApplicationContext
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
+    /// <summary>The accounts not hidden; these are what the lists and Overview's count are about.</summary>
+    internal static List<GameAccount> Visible(IEnumerable<GameAccount> accounts, IEnumerable<string> hidden) =>
+        accounts.Where(a => !hidden.Contains(a.Name)).ToList();
+
+    /// <summary>Hiding also unticks, so a hidden account never syncs.</summary>
+    public void HideAccount(string name, bool hide)
+    {
+        Settings.HiddenAccounts.Remove(name);
+        if (hide) { Settings.HiddenAccounts.Add(name); Settings.Accounts.Remove(name); }
+        Save();
+        _ = CheckUploadsAsync();
+    }
+
     public void SetAccount(string name, bool ticked)
     {
         Settings.Accounts.Remove(name);
@@ -418,7 +432,7 @@ public sealed class TrayApp : ApplicationContext
                 "WGA Raid Hub Sync", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        if (!SameFolder(retail, Settings.WowFolder)) Settings.Accounts.Clear();
+        if (!SameFolder(retail, Settings.WowFolder)) { Settings.Accounts.Clear(); Settings.HiddenAccounts.Clear(); }
         Settings.WowFolder = Folder = retail;
         Save();
     }
