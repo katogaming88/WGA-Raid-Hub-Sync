@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.4.1...v0.5.0) (2026-12-23)
+
+
+### Features
+
+* Sync installs with a setup program, with a Start menu entry and an uninstall ([#31](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/31)) ([bc45c38](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/bc45c3820b146c0a2d00255f39fee23f69a069a5))
+
 ## [0.4.1](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.4.0...v0.4.1) (2026-12-22)
 
 
