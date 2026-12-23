@@ -7,6 +7,8 @@ public sealed class Settings
 {
     public string? WowFolder { get; set; }
     public List<string> Accounts { get; set; } = [];
+    /// <summary>Game accounts the officer hid (an old or alt account never played). Hidden ones are never ticked or counted.</summary>
+    public List<string> HiddenAccounts { get; set; } = [];
     /// <summary>Ids of the teams ticked to sync, from the site's list of the officer's teams.</summary>
     public List<long> Teams { get; set; } = [];
     /// <summary>
@@ -37,6 +39,7 @@ public sealed class Settings
         {
             var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path)) ?? new();
             settings.Accounts ??= [];
+            settings.HiddenAccounts ??= [];
             settings.Teams ??= [];
             settings.Uploaded ??= [];
             settings.LootUploaded ??= [];

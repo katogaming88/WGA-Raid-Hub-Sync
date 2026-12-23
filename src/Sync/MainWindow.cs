@@ -170,7 +170,7 @@ public sealed class MainWindow : Form
 
     private void Overview()
     {
-        var accounts = app.Accounts();
+        var accounts = NotHidden(app.Accounts());
         var ticked = accounts?.Count(a => app.Settings.Accounts.Contains(a.Name)) ?? 0;
 
         // The ember Sync now button joins this line with the uploads (sync #2-#4): there's nothing to sync
@@ -254,20 +254,53 @@ public sealed class MainWindow : Form
         if (app.Folder is null) return;
 
         body.Controls.Add(Rule());
-        var accounts = app.Accounts();
+        var all = app.Accounts();
+        var accounts = NotHidden(all);
         Line(accounts is null ? "Can't read the game accounts in this folder."
-            : accounts.Count == 0 ? "No game accounts yet. Log into the game once."
+            : all!.Count == 0 ? "No game accounts yet. Log into the game once."
             : "Game accounts to sync", Theme.Strong, top: 16);
         foreach (var account in accounts ?? [])
+            AccountRow(account, hidden: false);
+
+        var hiddenAccounts = all?.Except(accounts ?? []).ToList() ?? [];
+        if (hiddenAccounts.Count == 0) return;
+        var toggle = new Button
+        {
+            Text = $"{(showHidden ? "Hide" : "Show")} hidden accounts ({hiddenAccounts.Count})",
+            AutoSize = true, Margin = new Padding(0, 16, 0, 8),
+        };
+        Plain(toggle);
+        toggle.Click += (_, _) => { showHidden = !showHidden; Render(); };
+        body.Controls.Add(toggle);
+        if (showHidden)
+            foreach (var account in hiddenAccounts) AccountRow(account, hidden: true);
+    }
+
+    private bool showHidden;
+
+    /// <summary>The accounts not hidden, or null when the folder can't be read.</summary>
+    private List<GameAccount>? NotHidden(IReadOnlyList<GameAccount>? all) =>
+        all is null ? null : TrayApp.Visible(all, app.Settings.HiddenAccounts);
+
+    private void AccountRow(GameAccount account, bool hidden)
+    {
+        var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 6, 0, 0) };
+        if (hidden) row.Controls.Add(new Label { Text = Describe(account), ForeColor = t.TextMuted, AutoSize = true, Margin = new Padding(0, 6, 8, 0) });
+        else
         {
             var box = new CheckBox
             {
-                Text = Describe(account), AutoSize = true, Margin = new Padding(0, 6, 0, 0),
+                Text = Describe(account), AutoSize = true, Margin = new Padding(0, 6, 8, 0),
                 Checked = app.Settings.Accounts.Contains(account.Name),
             };
             box.CheckedChanged += (_, _) => app.SetAccount(account.Name, box.Checked);
-            body.Controls.Add(box);
+            row.Controls.Add(box);
         }
+        var button = new Button { Text = hidden ? "Unhide" : "Hide", AutoSize = true, Margin = Padding.Empty };
+        Plain(button);
+        button.Click += (_, _) => app.HideAccount(account.Name, !hidden);
+        row.Controls.Add(button);
+        body.Controls.Add(row);
     }
 
     /// <summary>"ACCOUNT1  (Katorri-Stormrage, Alt-Stormrage, +3 more)", so it's clear which account is which.</summary>
