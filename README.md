@@ -20,9 +20,10 @@ Sync runs on Windows 10 or 11. You don't need anything else installed.
    password) and opens. It's in the Start menu, and in Windows Settings >
    Apps, where you can uninstall it.
 
-To update, run the newest setup the same way: it installs over the old
-version, and your settings and the link to Raid Hub stay. If Sync is
-running, setup asks you to quit it from the tray icon first. Uninstalling
+Sync checks for a new version when it starts and once a day. When there is
+one, **Update now** on Overview (or in the tray menu) installs it and reopens
+Sync; your settings and the link to Raid Hub stay. You can also run the newest
+setup by hand: quit Sync from the tray icon first. Uninstalling
 removes the app and its start-with-Windows entry; your settings stay in
 `%LOCALAPPDATA%\WGA Raid Hub Sync`.
 

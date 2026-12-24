@@ -179,6 +179,13 @@ public sealed class MainWindow : Form
         if (app.LinkNote is not null) Line(app.LinkNote, color: t.EmberText);
         if (app.Linking) LinkButton("Cancel linking", app.CancelLink);
         else if (!app.IsLinked) LinkButton("Link to Raid Hub", () => _ = app.LinkAsync());
+        if (app.Updating) Line("Downloading the update. Sync closes and reopens by itself.", top: 12);
+        else if (app.NewVersion is not null)
+        {
+            Line($"Version {app.NewVersion} is out.", Theme.Strong, top: 12);
+            LinkButton("Update now", () => _ = app.UpdateAsync());
+        }
+        if (app.UpdateNote is not null) Line(app.UpdateNote, color: t.EmberText, top: 8);
         body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
         body.Controls.Add(Rule());
 
