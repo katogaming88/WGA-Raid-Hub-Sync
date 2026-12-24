@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.6.0...v0.7.0) (2026-12-24)
+
+
+### Features
+
+* write sim gains into the game addon's data ([#38](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/38)) ([5aaa098](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/5aaa098a26796d9037d6ec50b5010b4a406a5f0c))
+
 ## [0.6.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.5.0...v0.6.0) (2026-12-23)
 
 
