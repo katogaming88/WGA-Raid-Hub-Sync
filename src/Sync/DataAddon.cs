@@ -17,7 +17,7 @@ internal readonly record struct DataWriteResult(DataWrite Outcome, int Revision 
 /// addon reads at the next login or /reload (addon #61). The two files it writes carry a marker, and Sync only
 /// ever overwrites a file carrying it, so nothing an officer or another addon put there is touched.
 /// The contract with the main addon (Modules/dataImport.lua): the Lua file sets one global,
-/// WGA_RaidHub_Data = { revision, generatedAt (epoch seconds), data = { players, priority, statusLabels, team } }.
+/// WGA_RaidHub_Data = { revision, generatedAt (epoch seconds), data = { players, priority, statusLabels, team, sims } }.
 /// </summary>
 internal static partial class DataAddon
 {
@@ -49,11 +49,13 @@ internal static partial class DataAddon
     /// <summary>
     /// The export carries one part per track (Hero, Myth), each in the shape /rcpl import takes. The addon holds one
     /// dataset, so they are joined: players are the same in both, and each item keeps its H keys and its M keys.
+    /// Sim gains differ by difficulty, so they stay apart, as sims.H and sims.M (RCPL #65).
     /// </summary>
     internal static JsonObject Merge(JsonElement export)
     {
         var players = new JsonObject();
         var priority = new JsonObject();
+        var sims = new JsonObject();
         JsonNode? labels = null, team = null;
         var tracks = export.GetProperty("tracks");
         foreach (var track in new[] { "Hero", "Myth" })
@@ -69,6 +71,8 @@ internal static partial class DataAddon
                     if (priority[item.Name] is not JsonObject target) priority[item.Name] = target = new JsonObject();
                     foreach (var key in item.Value.EnumerateObject()) target[key.Name] = JsonNode.Parse(key.Value.GetRawText());
                 }
+            if (part.TryGetProperty("sims", out var s) && s.ValueKind == JsonValueKind.Object)
+                sims[track[..1]] = JsonNode.Parse(s.GetRawText());
             if (labels is null && part.TryGetProperty("statusLabels", out var l) && l.ValueKind == JsonValueKind.Object)
                 labels = JsonNode.Parse(l.GetRawText());
             // Which team the data is for (RCPL #99): the addon keeps each team's data apart by it.
@@ -78,6 +82,7 @@ internal static partial class DataAddon
         var data = new JsonObject { ["players"] = players, ["priority"] = priority };
         if (labels is not null) data["statusLabels"] = labels;
         if (team is not null) data["team"] = team;
+        if (sims.Count > 0) data["sims"] = sims;
         return data;
     }
 
