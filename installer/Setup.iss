@@ -44,11 +44,37 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Open {#AppName}"; Flags: nowait postinstall skipifsilent
+; Sync's own Update now runs setup silently, so it reopens Sync without the finish page.
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: IsUpdate
 
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   RunValue = 'WGA Raid Hub Sync';
+
+function IsUpdate: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/UPDATE') = 0 then
+      Result := True;
+end;
+
+// Update now starts setup and then quits Sync: give it time to go before the AppMutex check.
+function InitializeSetup: Boolean;
+var
+  Tries: Integer;
+begin
+  Tries := 0;
+  while IsUpdate and CheckForMutexes('Local\WGA-Raid-Hub-Sync') and (Tries < 150) do
+  begin
+    Sleep(200);
+    Tries := Tries + 1;
+  end;
+  Result := True;
+end;
 
 // Start with Windows (Settings) saves the exe's path in the Run key. If it was turned on
 // for an older copy kept somewhere else, point it at the installed one.

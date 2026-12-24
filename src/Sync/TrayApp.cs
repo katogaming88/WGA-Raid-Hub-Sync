@@ -22,6 +22,15 @@ public sealed class TrayApp : ApplicationContext
     private readonly NotifyIcon tray;
     private MainWindow? window;
 
+    // The setup program is tens of megabytes: longer than the site calls get.
+    private readonly Update update = new(new HttpClient { Timeout = TimeSpan.FromMinutes(5) }, Update.DefaultFolder);
+    private readonly System.Windows.Forms.Timer updateTimer = new() { Interval = 24 * 60 * 60 * 1000 };
+    /// <summary>A newer Sync that can be installed, or null.</summary>
+    public Version? NewVersion { get; private set; }
+    public bool Updating { get; private set; }
+    /// <summary>Why the last check or update didn't work.</summary>
+    public string? UpdateNote { get; private set; }
+
     /// <summary>The game folder in use this session; null while the saved one isn't there.</summary>
     public string? Folder { get; private set; }
     private bool warnedSaveFailed;
@@ -101,7 +110,44 @@ public sealed class TrayApp : ApplicationContext
         uploadTimer.Tick += (_, _) => _ = CheckUploadsAsync();
         uploadTimer.Start();
         _ = CheckUploadsAsync();
+        updateTimer.Tick += (_, _) => _ = CheckForUpdateAsync();
+        updateTimer.Start();
+        _ = CheckForUpdateAsync();
         if (IsLinked) _ = RefreshThenWritePriorityAsync();
+    }
+
+    private async Task CheckForUpdateAsync()
+    {
+        if (Updating) return;
+        var (newer, failed) = await update.CheckAsync(Application.ProductVersion.Split('+')[0], CancellationToken.None);
+        UpdateNote = failed ? "Couldn't check for a new version." : null;
+        // A failed check keeps what an earlier one found.
+        if (!failed)
+        {
+            if (newer is not null && newer != NewVersion)
+                Note($"Version {newer} is out. Open Sync to update.");
+            NewVersion = newer;
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>Downloads the new setup program, starts it and quits so it can replace Sync.</summary>
+    public async Task UpdateAsync()
+    {
+        if (Updating || NewVersion is not { } version) return;
+        Updating = true;
+        UpdateNote = null;
+        Changed?.Invoke();
+        var setup = await update.DownloadAsync(version, CancellationToken.None);
+        if (setup is not null && Update.Install(setup))
+        {
+            ExitThread();
+            return;
+        }
+        Updating = false;
+        UpdateNote = "The update didn't download or start. This version keeps working; try again.";
+        Note(UpdateNote, ToolTipIcon.Warning);
+        Changed?.Invoke();
     }
 
     // Windows paths ignore letter case: D:\WoW and d:\wow are one folder.
@@ -409,6 +455,9 @@ public sealed class TrayApp : ApplicationContext
         open.Font = new Font(open.Font, FontStyle.Bold);
         menu.Items.Add(open);
         menu.Items.Add(new ToolStripMenuItem(Status) { Enabled = false });
+        if (NewVersion is not null)
+            menu.Items.Add(new ToolStripMenuItem(Updating ? "Downloading the update..." : $"Update to {NewVersion}", null,
+                (_, _) => _ = UpdateAsync()) { Enabled = !Updating });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit", null, (_, _) => ExitThread());
     }
@@ -457,6 +506,7 @@ public sealed class TrayApp : ApplicationContext
     {
         priorityTimer.Dispose();
         uploadTimer.Dispose();
+        updateTimer.Dispose();
         window?.Dispose();
         tray.Visible = false;
         tray.Dispose();
