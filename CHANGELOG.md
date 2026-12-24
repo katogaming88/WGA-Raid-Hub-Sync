@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.7.0...v0.7.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* keep the Game accounts Hide button on screen, list recent characters ([#42](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/42)) ([36ccba6](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/36ccba6021a658c780b2be4ad09c3080e1c2e0d7)), closes [#41](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/41)
+
 ## [0.7.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.6.0...v0.7.0) (2026-12-24)
 
 
