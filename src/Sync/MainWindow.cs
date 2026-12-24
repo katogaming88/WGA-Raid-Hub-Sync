@@ -285,12 +285,12 @@ public sealed class MainWindow : Form
     private void AccountRow(GameAccount account, bool hidden)
     {
         var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 6, 0, 0) };
-        if (hidden) row.Controls.Add(new Label { Text = Describe(account), ForeColor = t.TextMuted, AutoSize = true, Margin = new Padding(0, 6, 8, 0) });
+        if (hidden) row.Controls.Add(new Label { Text = account.Name, ForeColor = t.TextMuted, AutoSize = true, Margin = new Padding(0, 6, 8, 0) });
         else
         {
             var box = new CheckBox
             {
-                Text = Describe(account), AutoSize = true, Margin = new Padding(0, 6, 8, 0),
+                Text = account.Name, AutoSize = true, Margin = new Padding(0, 6, 8, 0),
                 Checked = app.Settings.Accounts.Contains(account.Name),
             };
             box.CheckedChanged += (_, _) => app.SetAccount(account.Name, box.Checked);
@@ -301,15 +301,17 @@ public sealed class MainWindow : Form
         button.Click += (_, _) => app.HideAccount(account.Name, !hidden);
         row.Controls.Add(button);
         body.Controls.Add(row);
+        // On their own wrapped line: beside the name they pushed Hide off the window.
+        if (account.Characters.Count > 0) Line(Describe(account), color: t.TextMuted);
     }
 
-    /// <summary>"ACCOUNT1  (Katorri-Stormrage, Alt-Stormrage, +3 more)", so it's clear which account is which.</summary>
+    /// <summary>"Katorri-Stormrage, Alt-Stormrage, +3 more", so it's clear which account is which.</summary>
     internal static string Describe(GameAccount account)
     {
         const int shown = 3;
         var names = account.Characters.Take(shown).ToList();
         if (account.Characters.Count > shown) names.Add($"+{account.Characters.Count - shown} more");
-        return names.Count == 0 ? account.Name : $"{account.Name}  ({string.Join(", ", names)})";
+        return string.Join(", ", names);
     }
 
     /// <summary>Which ticked team's priority data goes into the game: the main addon keeps one dataset.</summary>

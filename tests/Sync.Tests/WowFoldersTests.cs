@@ -64,14 +64,32 @@ public sealed class WowFoldersTests : IDisposable
     }
 
     [Fact]
+    public void CharactersAreListedMostRecentlyPlayedFirst()
+    {
+        var retail = MakeRetail();
+        var realm = Path.Combine(retail, "WTF", "Account", "KATO#1", "Stormrage");
+        Directory.CreateDirectory(Path.Combine(realm, "Never"));
+        foreach (var (name, day) in new[] { ("Old", 1), ("New", 2) })
+        {
+            var saved = Directory.CreateDirectory(Path.Combine(realm, name, "SavedVariables")).FullName;
+            var file = Path.Combine(saved, "Addon.lua");
+            File.WriteAllText(file, "");
+            File.SetLastWriteTimeUtc(file, new DateTime(2026, 1, day, 0, 0, 0, DateTimeKind.Utc));
+        }
+
+        Assert.Equal(["New-Stormrage", "Old-Stormrage", "Never-Stormrage"],
+            WowFolders.ListAccounts(retail).Single().Characters);
+    }
+
+    [Fact]
     public void NoAccountsBeforeFirstLogin() => Assert.Empty(WowFolders.ListAccounts(MakeRetail()));
 
     [Fact]
     public void DescribeShowsThreeCharactersThenACount()
     {
         var account = new GameAccount("KATO#1", "", ["A-R", "B-R", "C-R", "D-R", "E-R"]);
-        Assert.Equal("KATO#1  (A-R, B-R, C-R, +2 more)", MainWindow.Describe(account));
-        Assert.Equal("EMPTY", MainWindow.Describe(new GameAccount("EMPTY", "", [])));
+        Assert.Equal("A-R, B-R, C-R, +2 more", MainWindow.Describe(account));
+        Assert.Equal("", MainWindow.Describe(new GameAccount("EMPTY", "", [])));
     }
 
     [Fact]
