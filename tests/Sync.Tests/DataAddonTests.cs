@@ -49,6 +49,18 @@ public sealed class DataAddonTests : IDisposable
     }
 
     [Fact]
+    public void MergeKeepsSimGainsApartByDifficulty()
+    {
+        var export = JsonDocument.Parse("""
+        {"tracks":{"Hero":{"sims":{"gains":{"123":{"Kato-Stormrage":1.5}},"outOfDate":[]}},"Myth":{}}}
+        """).RootElement;
+        var sims = DataAddon.Merge(export)["sims"]!.AsObject();
+        Assert.Equal(["H"], sims.Select(p => p.Key));
+        Assert.Equal(1.5, (double)sims["H"]!["gains"]!["123"]!["Kato-Stormrage"]!);
+        Assert.False(DataAddon.Merge(Export()).ContainsKey("sims"));
+    }
+
+    [Fact]
     public void LuaIsAsciiAndKeepsNamesIntact()
     {
         var lua = DataAddon.ToLua(DataAddon.Merge(Export()));
