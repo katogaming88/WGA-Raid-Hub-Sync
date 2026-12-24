@@ -60,7 +60,7 @@ public static class WowFolders
 
     /// <summary>
     /// Every game account under WTF\Account with its characters, as
-    /// "Name-Realm". Empty when the game has never been logged into.
+    /// "Name-Realm", most recently played first. Empty when the game has never been logged into.
     /// </summary>
     public static IReadOnlyList<GameAccount> ListAccounts(string retail)
     {
@@ -74,12 +74,24 @@ public static class WowFolders
                 account.FullName,
                 RealFolders(account)
                     .Where(realm => realm.Name != "SavedVariables")
-                    .SelectMany(realm => RealFolders(realm).Select(c => $"{c.Name}-{realm.Name}"))
-                    .Order(StringComparer.OrdinalIgnoreCase)
+                    .SelectMany(realm => RealFolders(realm).Select(c => (Name: $"{c.Name}-{realm.Name}", Played: LastPlayed(c))))
+                    .OrderByDescending(c => c.Played)
+                    .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(c => c.Name)
                     .ToList()))
             .OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
+
+    // The game writes saved data when a character logs out. Other files in the
+    // folder don't say: addon managers rewrite AddOns.txt for every character.
+    private static DateTime LastPlayed(DirectoryInfo character) =>
+        RealFolders(character)
+            .Where(d => d.Name == "SavedVariables")
+            .SelectMany(d => d.EnumerateFiles("*.lua", new EnumerationOptions()))
+            .Select(f => f.LastWriteTimeUtc)
+            .DefaultIfEmpty()
+            .Max();
 
     private static IEnumerable<DirectoryInfo> RealFolders(DirectoryInfo parent) =>
         // Default options skip folders Windows won't let us read, instead of throwing.
