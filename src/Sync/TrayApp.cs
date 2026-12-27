@@ -24,7 +24,7 @@ public sealed class TrayApp : ApplicationContext
 
     // The setup program is tens of megabytes: longer than the site calls get.
     private readonly Update update = new(new HttpClient { Timeout = TimeSpan.FromMinutes(5) }, Update.DefaultFolder);
-    private readonly System.Windows.Forms.Timer updateTimer = new() { Interval = 24 * 60 * 60 * 1000 };
+    private readonly System.Windows.Forms.Timer updateTimer = new() { Interval = 60 * 60 * 1000 };
     /// <summary>A newer Sync that can be installed, or null.</summary>
     public Version? NewVersion { get; private set; }
     public bool Updating { get; private set; }
