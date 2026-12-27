@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.8.0...v0.9.0) (2026-12-27)
+
+
+### Features
+
+* closing the window quits Sync, with a Settings choice to keep it in the tray ([#49](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/49)) ([95854ed](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/95854ed3eb6dc53989e7f1cd2af1fd233e6302a1))
+
 ## [0.8.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.7.1...v0.8.0) (2026-12-24)
 
 
