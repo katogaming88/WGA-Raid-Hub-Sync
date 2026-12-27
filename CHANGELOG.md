@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.1](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.9.0...v0.9.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* pages no longer flicker while they're open ([#34](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/34)) ([7f4f4f6](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/7f4f4f6d83edc0561d208ec486510826814636f7))
+* pages no longer flicker while they're open ([#52](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/52)) ([7f4f4f6](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/7f4f4f6d83edc0561d208ec486510826814636f7))
+
 ## [0.9.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.8.0...v0.9.0) (2026-12-27)
 
 
