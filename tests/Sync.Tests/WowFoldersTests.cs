@@ -1,3 +1,5 @@
+using System.Windows.Forms;
+
 namespace Sync.Tests;
 
 public sealed class WowFoldersTests : IDisposable
@@ -115,6 +117,33 @@ public sealed class WowFoldersTests : IDisposable
         settings.CloseToTray = true;
         Assert.True(settings.TrySave(path));
         Assert.True(Settings.Load(path).CloseToTray);
+    }
+
+    [Fact]
+    public void APageIsRedrawnOnlyFromWhatChanged()
+    {
+        static Panel Page(string first = "Teams", bool ticked = false, long id = 1, bool refresh = true)
+        {
+            var row = new Panel();
+            row.Controls.Add(new CheckBox { Text = "Phoenix", Tag = id, Checked = ticked });
+            var page = new Panel();
+            page.Controls.Add(new Label { Text = first });
+            page.Controls.Add(row);
+            if (refresh) page.Controls.Add(new Button { Text = "Refresh" });
+            return page;
+        }
+        static int Same(Panel a, Panel b) => MainWindow.SameUpTo(a.Controls, b.Controls);
+
+        Assert.Equal(3, Same(Page(), Page())); // Nothing changed: nothing is rebuilt.
+        Assert.Equal(0, Same(Page(), Page(first: "Loading")));
+        Assert.Equal(1, Same(Page(), Page(ticked: true)));
+        Assert.Equal(1, Same(Page(), Page(id: 2))); // Another team with the same name.
+        Assert.Equal(2, Same(Page(), Page(refresh: false)));
+
+        // A box the officer just ticked is already right on screen.
+        var shown = Page();
+        ((CheckBox)shown.Controls[1].Controls[0]).Checked = true;
+        Assert.Equal(3, Same(shown, Page(ticked: true)));
     }
 
     [Fact]

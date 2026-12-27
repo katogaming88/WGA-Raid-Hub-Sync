@@ -14,11 +14,14 @@ public sealed class MainWindow : Form
     private readonly Theme t = Theme.Current();
     private readonly FlowLayoutPanel nav = new() { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
     private readonly Label title = new() { AutoSize = true, Font = Theme.Title };
-    private readonly FlowLayoutPanel body = new()
+    private readonly FlowLayoutPanel shown = new()
     {
         Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false,
         AutoScroll = true, Padding = new Padding(24, 8, 24, 24),
     };
+    /// <summary>The page being built, off screen. Render moves what changed onto <see cref="shown"/>.</summary>
+    private Panel body = new();
+    private string? drawnPage;
     private readonly Button settingsNav;
     /// <summary>"1.0.0", without the commit hash .NET appends.</summary>
     private static string Version => Application.ProductVersion.Split('+')[0];
@@ -77,7 +80,7 @@ public sealed class MainWindow : Form
         header.Controls.Add(title);
 
         var main = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
-        main.Controls.Add(body);
+        main.Controls.Add(shown);
         main.Controls.Add(header);
         layout.Controls.Add(main, 2, 0);
         Controls.Add(layout);
@@ -94,16 +97,7 @@ public sealed class MainWindow : Form
 
     private void Render()
     {
-        SuspendLayout();
-        foreach (Button button in nav.Controls) StyleNav(button);
-        StyleNav(settingsNav);
-
-        title.Text = page;
-        // The rebuilt page gets keyboard focus back on the same checkbox or button.
-        var focused = ActiveControl is ButtonBase b && body.Contains(b) ? b.Text : null;
-        var old = body.Controls.Cast<Control>().ToList();
-        body.Controls.Clear();
-        old.ForEach(c => c.Dispose());
+        body = new Panel { ForeColor = t.Text }; // The window's own color, so what inherits it compares equal.
         switch (page)
         {
             case "Overview": Overview(); break;
@@ -113,9 +107,40 @@ public sealed class MainWindow : Form
             case "Activity": Line("No syncs yet."); break;
             case "Settings": SettingsPage(); break;
         }
-        body.Controls.OfType<ButtonBase>().FirstOrDefault(c => c.Text == focused)?.Focus();
-        ResumeLayout();
+
+        // Most redraws are background work with nothing new for this page. Whatever is the same stays on screen
+        // untouched, so it can't flicker; only the first difference and what's below it are replaced.
+        var samePage = page == drawnPage;
+        var same = samePage ? SameUpTo(shown.Controls, body.Controls) : 0;
+        if (same < shown.Controls.Count || same < body.Controls.Count)
+        {
+            // The rebuilt part gets keyboard focus back on the same checkbox or button.
+            var focused = ActiveControl as ButtonBase;
+            var text = focused?.Text;
+            var scrolled = shown.VerticalScroll.Value;
+            shown.SuspendLayout();
+            foreach (var old in shown.Controls.Cast<Control>().Skip(same).ToList()) old.Dispose();
+            shown.Controls.AddRange([.. body.Controls.Cast<Control>().Skip(same)]);
+            shown.ResumeLayout();
+            shown.AutoScrollPosition = new Point(0, samePage ? scrolled : 0);
+            if (focused is { IsDisposed: true }) shown.Controls.OfType<ButtonBase>().FirstOrDefault(c => c.Text == text)?.Focus();
+        }
+        body.Dispose();
+        if (samePage) return;
+        drawnPage = title.Text = page;
+        foreach (Button button in nav.Controls) StyleNav(button);
+        StyleNav(settingsNav);
     }
+
+    /// <summary>How many controls from the top show the same thing. The ones on screen are read live, so a box just ticked counts as ticked.</summary>
+    internal static int SameUpTo(Control.ControlCollection a, Control.ControlCollection b) =>
+        a.Cast<Control>().Zip(b.Cast<Control>()).TakeWhile(p => Same(p.First, p.Second)).Count();
+
+    private static bool Same(Control a, Control b) =>
+        a.GetType() == b.GetType() && a.Text == b.Text && a.ForeColor == b.ForeColor && Equals(a.Tag, b.Tag)
+        && Checked(a) == Checked(b) && a.Controls.Count == b.Controls.Count && SameUpTo(a.Controls, b.Controls) == a.Controls.Count;
+
+    private static bool? Checked(Control c) => (c as CheckBox)?.Checked ?? (c as RadioButton)?.Checked;
 
     // Made once and restyled on each Render, so a click never disposes the button it came from.
     private Button NavButton(string name)
@@ -227,7 +252,7 @@ public sealed class MainWindow : Form
             {
                 var box = new CheckBox
                 {
-                    Text = team.Name, AutoSize = true, Margin = new Padding(0, 6, 0, 0),
+                    Text = team.Name, Tag = team.Id, AutoSize = true, Margin = new Padding(0, 6, 0, 0),
                     Checked = app.Settings.Teams.Contains(team.Id),
                 };
                 box.CheckedChanged += (_, _) => app.SetTeam(team.Id, box.Checked);
@@ -341,7 +366,7 @@ public sealed class MainWindow : Form
             {
                 var radio = new RadioButton
                 {
-                    Text = team.Name, AutoSize = true, Margin = new Padding(0, 6, 0, 0),
+                    Text = team.Name, Tag = team.Id, AutoSize = true, Margin = new Padding(0, 6, 0, 0),
                     Checked = team.Id == app.PriorityTeamId,
                 };
                 radio.CheckedChanged += (_, _) => { if (radio.Checked && team.Id != app.PriorityTeamId) app.SetPriorityTeam(team.Id); };
