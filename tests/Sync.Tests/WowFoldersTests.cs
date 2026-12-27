@@ -104,6 +104,20 @@ public sealed class WowFoldersTests : IDisposable
     }
 
     [Fact]
+    public void ClosingTheWindowQuitsUnlessTheOfficerKeepsItRunning()
+    {
+        // Also for a file saved before the choice existed.
+        var path = Path.Combine(root, "close.json");
+        File.WriteAllText(path, """{ "Accounts": [], "TrayNoteShown": true }""");
+        var settings = Settings.Load(path);
+        Assert.False(settings.CloseToTray);
+
+        settings.CloseToTray = true;
+        Assert.True(settings.TrySave(path));
+        Assert.True(Settings.Load(path).CloseToTray);
+    }
+
+    [Fact]
     public void TheWindowUsesTheSitesFont()
     {
         // Falling back to Segoe UI is silent, so a missing or renamed font file would go unnoticed.

@@ -7,7 +7,7 @@ namespace Sync;
 
 /// <summary>
 /// Runs for as long as Sync does: the tray icon, the officer's picks, and the window when it's open.
-/// Closing the window leaves this running; Quit is the only way out.
+/// Closing the window ends it too, unless the officer chose to keep it running in the tray.
 /// </summary>
 public sealed class TrayApp : ApplicationContext
 {
@@ -437,15 +437,41 @@ public sealed class TrayApp : ApplicationContext
             return;
         }
         window = new MainWindow(this);
-        window.FormClosed += (_, _) =>
+        window.FormClosed += (_, e) =>
         {
             window = null;
+            if (!Settings.CloseToTray)
+            {
+                // Not while Windows is shutting down: a message box would hold it up.
+                if (Settings.TrayNoteShown && e.CloseReason == CloseReason.UserClosing)
+                {
+                    Settings.TrayNoteShown = false;
+                    Save();
+                    MessageBox.Show(
+                        "Closing the window now quits Sync. Nothing is sent or updated until you open it again." +
+                        Environment.NewLine + Environment.NewLine +
+                        "To keep it running in the tray instead, change \"When I close the window\" in Settings.",
+                        "WGA Raid Hub Sync", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    // The tray icon works while the message is open: they may have reopened Sync or picked the tray.
+                    if (window is not null || Settings.CloseToTray) return;
+                }
+                ExitThread();
+                return;
+            }
             if (Settings.TrayNoteShown) return;
             Settings.TrayNoteShown = true;
             Save();
             Note("Sync is still running. Click its tray icon to open it (it may be under the ^ arrow).");
         };
         window.Show();
+    }
+
+    public void SetCloseToTray(bool on)
+    {
+        Settings.CloseToTray = on;
+        // Picking "keep running" shows where Sync went on the next close; picking "quit" needs no message.
+        Settings.TrayNoteShown = false;
+        Save();
     }
 
     private void BuildMenu(ContextMenuStrip menu)

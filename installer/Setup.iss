@@ -23,7 +23,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; Sync keeps running in the tray, so setup asks for it to be quit (the mutex is
+; Sync may still be running (in the tray too), so setup asks for it to be quit (the mutex is
 ; Program.cs's one-copy-at-a-time lock) instead of failing on a locked exe.
 AppMutex=Local\WGA-Raid-Hub-Sync
 CloseApplications=no

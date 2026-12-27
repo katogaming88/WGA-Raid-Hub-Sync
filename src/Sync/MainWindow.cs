@@ -177,9 +177,13 @@ public sealed class MainWindow : Form
         // before them, and a disabled button's text can't be colored to read on these panels.
         Line(app.Status, Theme.Strong, top: 4);
         if (app.LinkNote is not null) Line(app.LinkNote, color: t.EmberText);
-        if (app.Linking) LinkButton("Cancel linking", app.CancelLink);
+        if (app.Linking)
+        {
+            Line("Keep this window open until you've approved it.");
+            LinkButton("Cancel linking", app.CancelLink);
+        }
         else if (!app.IsLinked) LinkButton("Link to Raid Hub", () => _ = app.LinkAsync());
-        if (app.Updating) Line("Downloading the update. Sync closes and reopens by itself.", top: 12);
+        if (app.Updating) Line("Downloading the update. Keep this window open: Sync closes and reopens by itself.", top: 12);
         else if (app.NewVersion is not null)
         {
             Line($"Version {app.NewVersion} is out.", Theme.Strong, top: 12);
@@ -405,6 +409,20 @@ public sealed class MainWindow : Form
             app.Save();
         });
         Line("Starts in the tray. Click its icon to open this window.", color: t.TextMuted);
+        body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
+        body.Controls.Add(Rule());
+
+        Line("When I close the window", Theme.Strong, top: 16);
+        foreach (var (text, toTray) in new[] { ("Quit Sync", false), ("Keep running in the tray", true) })
+        {
+            var radio = new RadioButton
+            {
+                Text = text, AutoSize = true, Margin = new Padding(0, 6, 0, 0), Checked = toTray == app.Settings.CloseToTray,
+            };
+            radio.CheckedChanged += (_, _) => { if (radio.Checked && toTray != app.Settings.CloseToTray) app.SetCloseToTray(toTray); };
+            body.Controls.Add(radio);
+        }
+        Line("Sync only sends and updates data while it's running.", color: t.TextMuted);
         body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
         body.Controls.Add(Rule());
 

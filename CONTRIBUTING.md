@@ -80,7 +80,8 @@ tag.
 - [ ] README updated if what the app does has changed
 - [ ] Screenshots of any window or tray menu that changed
 
-CodeRabbit reviews every pull request. Kat merges.
+Every pull request gets a review from a fresh Claude session that did not write
+it, posted on the pull request with "Verdict:" on its first line. Kat merges.
 
 ---
 

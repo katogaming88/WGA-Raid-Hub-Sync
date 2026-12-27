@@ -26,7 +26,12 @@ public sealed class Settings
     public bool KeyRefused { get; set; }
     /// <summary>Off by default: Sync is a window first. On, it starts quietly with only the tray icon.</summary>
     public bool StartInTray { get; set; }
-    /// <summary>The "still running in the tray" note shows once, the first time the window closes.</summary>
+    /// <summary>Off by default: closing the window quits Sync. On, it keeps running with only the tray icon.</summary>
+    public bool CloseToTray { get; set; }
+    /// <summary>
+    /// The officer was told that closing the window leaves Sync running, so that note shows once. Already set while closing
+    /// quits, it means they knew Sync from before quitting was the default, and are told once that it changed.
+    /// </summary>
     public bool TrayNoteShown { get; set; }
 
     public static string DefaultPath { get; } = Path.Combine(
