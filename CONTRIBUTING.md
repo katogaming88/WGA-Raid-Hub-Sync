@@ -64,9 +64,11 @@ tag.
   `installer/Setup.iss`) and the plain exe. Installed copies offer the new release themselves (#45).
 - To pick a version yourself, put `Release-As: X.Y.Z` as a footer in a
   commit on `main`.
-- The release pull request is pushed by GitHub Actions, which can't start CI
-  on its own, so `release-please.yml` starts the Build and test check on it.
-  Kat merges it like any other pull request.
+- Release Please opens the release pull request with Kat's access token (the `RELEASE_PLEASE_TOKEN`
+  secret), so CI starts on it by itself. Kat merges it like any other pull
+  request. The token expires after about a year; the release-please job then
+  fails until Kat saves a new one: a fine-grained token for this repo only, with
+  read and write on Contents, Issues and Pull requests.
 
 ---
 
