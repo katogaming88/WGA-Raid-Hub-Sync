@@ -23,7 +23,7 @@ Sync runs on Windows 10 or 11. You don't need anything else installed.
 Sync checks for a new version when it starts and once a day. When there is
 one, **Update now** on Overview (or in the tray menu) installs it and reopens
 Sync; your settings and the link to Raid Hub stay. You can also run the newest
-setup by hand: quit Sync from the tray icon first. Uninstalling
+setup by hand: quit Sync first. Uninstalling
 removes the app and its start-with-Windows entry; your settings stay in
 `%LOCALAPPDATA%\WGA Raid Hub Sync`.
 
@@ -67,8 +67,9 @@ Windows remembers your choice, so you only do this once for each version.
 3. Sync looks for your World of Warcraft folder. If it can't find it, choose
    it yourself. Then on **Game accounts**, tick the accounts to sync.
 
-Sync keeps running in the tray when you close its window. Quit from the tray
-icon closes it for good.
+Closing the window quits Sync, and it only sends and updates data while it's
+running. To keep it going, choose **Keep running in the tray** under "When I
+close the window" in Settings.
 
 It works alongside two other pieces:
 
@@ -85,11 +86,11 @@ guildmates.
 ## Status
 
 Early. Sync opens a window (Overview, Teams, Game accounts, Uploads,
-Activity) and keeps running in the tray when you close it; Quit from the tray
-icon closes it for good. It finds your World of Warcraft folder (or lets you
+Activity), and closing it quits Sync unless you choose to keep it running in
+the tray. It finds your World of Warcraft folder (or lets you
 choose it), and lists each game account with its characters so you can tick
-which ones to sync. The Settings page, at the foot of the sidebar, sets whether Sync starts with Windows
-and whether it starts minimized to the tray.
+which ones to sync. The Settings page, at the foot of the sidebar, sets whether Sync starts with Windows,
+whether it starts minimized to the tray, and what closing the window does.
 
 **Link to Raid Hub** (on Overview) opens the site's link page in your browser.
 Press Approve there and Sync keeps a device key for this computer, encrypted

@@ -437,15 +437,39 @@ public sealed class TrayApp : ApplicationContext
             return;
         }
         window = new MainWindow(this);
-        window.FormClosed += (_, _) =>
+        window.FormClosed += (_, e) =>
         {
             window = null;
+            if (!Settings.CloseToTray)
+            {
+                // Not while Windows is shutting down: a message box would hold it up.
+                if (Settings.TrayNoteShown && e.CloseReason == CloseReason.UserClosing)
+                {
+                    Settings.TrayNoteShown = false;
+                    Save();
+                    MessageBox.Show(
+                        "Closing the window now quits Sync. Nothing is sent or updated until you open it again." +
+                        Environment.NewLine + Environment.NewLine +
+                        "To keep it running in the tray instead, change \"When I close the window\" in Settings.",
+                        "WGA Raid Hub Sync", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                ExitThread();
+                return;
+            }
             if (Settings.TrayNoteShown) return;
             Settings.TrayNoteShown = true;
             Save();
             Note("Sync is still running. Click its tray icon to open it (it may be under the ^ arrow).");
         };
         window.Show();
+    }
+
+    public void SetCloseToTray(bool on)
+    {
+        Settings.CloseToTray = on;
+        // Picking "keep running" shows where Sync went on the next close; picking "quit" needs no message.
+        Settings.TrayNoteShown = false;
+        Save();
     }
 
     private void BuildMenu(ContextMenuStrip menu)

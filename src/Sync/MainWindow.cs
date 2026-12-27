@@ -408,6 +408,20 @@ public sealed class MainWindow : Form
         body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
         body.Controls.Add(Rule());
 
+        Line("When I close the window", Theme.Strong, top: 16);
+        foreach (var (text, toTray) in new[] { ("Quit Sync", false), ("Keep running in the tray", true) })
+        {
+            var radio = new RadioButton
+            {
+                Text = text, AutoSize = true, Margin = new Padding(0, 6, 0, 0), Checked = toTray == app.Settings.CloseToTray,
+            };
+            radio.CheckedChanged += (_, _) => { if (radio.Checked && toTray != app.Settings.CloseToTray) app.SetCloseToTray(toTray); };
+            body.Controls.Add(radio);
+        }
+        Line("Sync only sends and updates data while it's running.", color: t.TextMuted);
+        body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
+        body.Controls.Add(Rule());
+
         LinkButton("Open Sync's data folder", () =>
         {
             var folder = Path.GetDirectoryName(Settings.DefaultPath)!;
