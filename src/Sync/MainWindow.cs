@@ -177,9 +177,13 @@ public sealed class MainWindow : Form
         // before them, and a disabled button's text can't be colored to read on these panels.
         Line(app.Status, Theme.Strong, top: 4);
         if (app.LinkNote is not null) Line(app.LinkNote, color: t.EmberText);
-        if (app.Linking) LinkButton("Cancel linking", app.CancelLink);
+        if (app.Linking)
+        {
+            Line("Keep this window open until you've approved it.");
+            LinkButton("Cancel linking", app.CancelLink);
+        }
         else if (!app.IsLinked) LinkButton("Link to Raid Hub", () => _ = app.LinkAsync());
-        if (app.Updating) Line("Downloading the update. Sync closes and reopens by itself.", top: 12);
+        if (app.Updating) Line("Downloading the update. Keep this window open: Sync closes and reopens by itself.", top: 12);
         else if (app.NewVersion is not null)
         {
             Line($"Version {app.NewVersion} is out.", Theme.Strong, top: 12);

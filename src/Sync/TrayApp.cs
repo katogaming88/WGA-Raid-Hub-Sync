@@ -7,7 +7,7 @@ namespace Sync;
 
 /// <summary>
 /// Runs for as long as Sync does: the tray icon, the officer's picks, and the window when it's open.
-/// Closing the window leaves this running; Quit is the only way out.
+/// Closing the window ends it too, unless the officer chose to keep it running in the tray.
 /// </summary>
 public sealed class TrayApp : ApplicationContext
 {
@@ -452,6 +452,8 @@ public sealed class TrayApp : ApplicationContext
                         Environment.NewLine + Environment.NewLine +
                         "To keep it running in the tray instead, change \"When I close the window\" in Settings.",
                         "WGA Raid Hub Sync", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    // The tray icon works while the message is open: they may have reopened Sync or picked the tray.
+                    if (window is not null || Settings.CloseToTray) return;
                 }
                 ExitThread();
                 return;
