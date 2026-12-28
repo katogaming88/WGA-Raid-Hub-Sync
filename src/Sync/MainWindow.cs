@@ -104,7 +104,7 @@ public sealed class MainWindow : Form
             case "Teams": Teams(); break;
             case "Game accounts": GameAccounts(); break;
             case "Uploads": Uploads(); break;
-            case "Activity": Line("No syncs yet."); break;
+            case "Activity": Activity(); break;
             case "Settings": SettingsPage(); break;
         }
 
@@ -373,7 +373,7 @@ public sealed class MainWindow : Form
                 body.Controls.Add(radio);
             }
         }
-        LinkButton("Write now", () => _ = app.WritePriorityAsync(), top: 8);
+        LinkButton("Write now", () => _ = app.WritePriorityAsync(asked: true), top: 8);
     }
 
     private void Uploads()
@@ -395,6 +395,17 @@ public sealed class MainWindow : Form
                 Status("Addon data", app.UploadStatus, account);
                 Status("Loot history", app.LootStatus, account);
             }
+    }
+
+    private void Activity()
+    {
+        Line("What Sync did, newest first. Checks that found nothing new aren't listed.", color: t.TextMuted);
+        if (app.Settings.Activity.Count == 0) Line("Nothing yet.", top: 8);
+        foreach (var entry in app.Settings.Activity)
+        {
+            Line(entry.Text, top: 12);
+            Line(When(entry.AtUtc), color: t.TextMuted);
+        }
     }
 
     private void Status(string label, IReadOnlyDictionary<string, UploadStatus> all, string account)

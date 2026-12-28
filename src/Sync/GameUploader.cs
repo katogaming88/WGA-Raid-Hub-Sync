@@ -9,15 +9,16 @@ public sealed record UploadStatus(string Text, DateTime AtUtc);
 /// <summary>
 /// What a send did: Failure null when it went through (or there was nothing to send); otherwise "unlinked",
 /// "too_large" or "rejected" (not retried until the file changes), or anything else (retried after a wait).
+/// NothingNew: it went through but changed nothing on Raid Hub, so the Activity page leaves it out.
 /// </summary>
-internal readonly record struct Sent(string? Failure, string Text);
+internal readonly record struct Sent(string? Failure, string Text, bool NothingNew = false);
 
 /// <summary>
-/// One saved file Sync sends: its name, the size it refuses to read past, where each account's last sent version is
+/// One saved file Sync sends: what the pages call it, its name, the size it refuses to read past, where each account's last sent version is
 /// kept, and how its contents go to Raid Hub. The addon's saved data and RCLootCouncil's loot history are the two.
 /// </summary>
 internal sealed record SavedKind(
-    string FileName, long MaxBytes, Func<Settings, Dictionary<string, long>> Uploaded,
+    string Label, string FileName, long MaxBytes, Func<Settings, Dictionary<string, long>> Uploaded,
     Func<SyncApi, string, Settings, Dictionary<string, JsonNode?>, DateTime, Task<Sent>> Send);
 
 /// <summary>
@@ -142,7 +143,7 @@ internal sealed class GameUploader(
         if (resends != asked) return;
         switch (sent.Failure)
         {
-            case null: Done(account, modified, sent.Text); break;
+            case null: Done(account, modified, sent); break;
             case "unlinked": unlinked(); break;
             case "too_large" or "rejected": Stop(account, modified, sent.Text); break;
             default: Retry(account, modified, sent.Text); break;
@@ -152,11 +153,11 @@ internal sealed class GameUploader(
     /// <summary>The addon's saved data (WGA-Raid-Hub #1998), as <see cref="SavedFiles.Kind"/> sends it.</summary>
     internal static async Task<Sent> SendGameData(SyncApi api, string k, Dictionary<string, JsonNode?> variables)
     {
-        if (SavedFiles.Payload(variables) is not { } payload) return new(null, "No characters recorded yet.");
+        if (SavedFiles.Payload(variables) is not { } payload) return new(null, "No characters recorded yet.", NothingNew: true);
         var result = await api.UploadAsync(k, payload, CancellationToken.None);
         return result.Failure switch
         {
-            null => new(null, Summary(result)),
+            null => new(null, Summary(result), NothingNew: result is { Written: null or { Count: 0 }, Refused: null or { Count: 0 } }),
             "too_large" => new("too_large", "The saved file is too big to send (over about 1 MB). Will try again after the next save."),
             "rejected" => new("rejected", "Raid Hub rejected the saved file. Will try again after the next save."),
             var f => new(f, "Couldn't reach Raid Hub."),
@@ -175,12 +176,13 @@ internal sealed class GameUploader(
         return $"{text} Skipped {names}: not yours, and not on a team you're on the loot council for.";
     }
 
-    private void Done(string account, DateTime modified, string text)
+    private void Done(string account, DateTime modified, Sent sent)
     {
         kind.Uploaded(settings)[account] = modified.Ticks;
         settings.LastUploadUtc = now();
         failures.Remove(account);
-        Say(account, text);
+        Say(account, sent.Text);
+        if (!sent.NothingNew) Record(account, sent.Text);
         save();
     }
 
@@ -190,6 +192,8 @@ internal sealed class GameUploader(
         var count = failures.TryGetValue(account, out var f) && f.ModifiedUtc == modified ? f.Count + 1 : 1;
         var wait = SavedFiles.Backoff(count);
         failures[account] = new Failure(modified, count, now() + wait);
+        // Listed once, not at every try.
+        if (count == 1) { Record(account, text); save(); }
         Say(account, $"{text} Trying again in {(wait.TotalMinutes <= 1 ? "a minute" : $"{wait.TotalMinutes:0} minutes")}.");
     }
 
@@ -198,7 +202,13 @@ internal sealed class GameUploader(
     {
         failures[account] = new Failure(modified, int.MaxValue, DateTime.MaxValue);
         Say(account, text);
+        Record(account, text);
+        save();
     }
+
+    // One line per team goes under the heading, like on the Uploads page.
+    private void Record(string account, string text) =>
+        settings.AddActivity($"{kind.Label} from {account}:{(text.Contains(Environment.NewLine) ? Environment.NewLine : " ")}{text}", now());
 
     private void Say(string account, string text)
     {

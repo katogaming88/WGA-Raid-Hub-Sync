@@ -73,7 +73,7 @@ internal static partial class LootHistory
     }
 
     /// <summary>The loot history's kind; teamName names a team that turns it down (null when not known).</summary>
-    public static SavedKind Kind(Func<long, string?> teamName) => new(FileName, 64 * 1024 * 1024, s => s.LootUploaded,
+    public static SavedKind Kind(Func<long, string?> teamName) => new("Loot history", FileName, 64 * 1024 * 1024, s => s.LootUploaded,
         (api, k, settings, variables, now) => SendAsync(api, k, settings, variables, now, teamName));
 
     /// <summary>
@@ -84,14 +84,16 @@ internal static partial class LootHistory
         Func<long, string?> teamName)
     {
         var rows = Rows(variables, nowUtc.ToLocalTime().Date.AddDays(-Days));
-        if (rows.Count == 0) return new(null, $"No loot in the last {Days} days.");
+        if (rows.Count == 0) return new(null, $"No loot in the last {Days} days.", NothingNew: true);
         if (settings.Teams.Count == 0) return new("rejected", "Tick a team under Teams to send loot.");
         // One line per team, so an officer on two teams sees which nights went where.
         var lines = new List<string>();
+        var nothingNew = true;
         foreach (var team in settings.Teams.ToList())
         {
             var result = await api.LootAsync(k, team, rows, CancellationToken.None);
             var name = teamName(team) ?? "One of your teams";
+            nothingNew &= result is { Failure: null, Inserted: 0 };
             switch (result.Failure)
             {
                 case null:
@@ -106,7 +108,7 @@ internal static partial class LootHistory
                 default: return new("unreachable", "Couldn't reach Raid Hub.");
             }
         }
-        return new(null, string.Join(Environment.NewLine, lines));
+        return new(null, string.Join(Environment.NewLine, lines), nothingNew);
     }
 
     private static string? Text(JsonObject entry, string key) =>

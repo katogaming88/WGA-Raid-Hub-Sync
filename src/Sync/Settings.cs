@@ -2,6 +2,9 @@ using System.Text.Json;
 
 namespace Sync;
 
+/// <summary>One thing Sync did or couldn't do, for the Activity page.</summary>
+public sealed record ActivityEntry(DateTime AtUtc, string Text);
+
 /// <summary>What the officer picked, kept between runs. Never holds the device key.</summary>
 public sealed class Settings
 {
@@ -22,6 +25,9 @@ public sealed class Settings
     public Dictionary<string, long> LootUploaded { get; set; } = [];
     /// <summary>When any saved file was last uploaded, for Overview.</summary>
     public DateTime? LastUploadUtc { get; set; }
+    /// <summary>What Sync did lately, newest first, for the Activity page.</summary>
+    public List<ActivityEntry> Activity { get; set; } = [];
+    public const int ActivityKept = 50;
     /// <summary>The site stopped accepting the device key, so linking is offered again with a note why.</summary>
     public bool KeyRefused { get; set; }
     /// <summary>Off by default: Sync is a window first. On, it starts quietly with only the tray icon.</summary>
@@ -48,6 +54,7 @@ public sealed class Settings
             settings.Teams ??= [];
             settings.Uploaded ??= [];
             settings.LootUploaded ??= [];
+            settings.Activity ??= [];
             return settings;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
@@ -55,6 +62,13 @@ public sealed class Settings
             // Missing or unreadable: start fresh; the officer just picks again.
             return new();
         }
+    }
+
+    /// <summary>Puts one line at the top of the Activity page and drops the oldest past the limit. The caller saves.</summary>
+    public void AddActivity(string text, DateTime utc)
+    {
+        Activity.Insert(0, new(utc, text));
+        if (Activity.Count > ActivityKept) Activity.RemoveRange(ActivityKept, Activity.Count - ActivityKept);
     }
 
     /// <summary>False when the file can't be written (disk full, folder blocked).</summary>

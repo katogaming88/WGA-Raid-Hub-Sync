@@ -112,10 +112,17 @@ public sealed class LootHistoryTests : IDisposable
             uploader.Status["ACCOUNT1"].Text.Split(Environment.NewLine));
         Assert.True(settings.LootUploaded.ContainsKey("ACCOUNT1"));
         Assert.False(settings.Uploaded.ContainsKey("ACCOUNT1")); // the addon data's own mark is left alone
+        Assert.StartsWith("Loot history from ACCOUNT1:" + Environment.NewLine + "Phoenix: added 1", Assert.Single(settings.Activity).Text);
 
         now += TimeSpan.FromMinutes(5);
         await uploader.CheckAsync();
         Assert.Equal(2, sent.Count);
+
+        answer = _ => Inserted(0);
+        Write(History);
+        await uploader.CheckAsync();
+        Assert.Equal(4, sent.Count);
+        Assert.Single(settings.Activity); // no team had anything new, so nothing to list
     }
 
     [Fact]
