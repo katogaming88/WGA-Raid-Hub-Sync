@@ -126,6 +126,18 @@ public sealed class LootHistoryTests : IDisposable
     }
 
     [Fact]
+    public async Task LootThatWentInIsListedEvenWhenALaterTeamCouldNotBeReached()
+    {
+        Write(History);
+        answer = team => team == 1 ? Inserted(4) : throw new HttpRequestException("no network");
+        var uploader = Uploader();
+        await uploader.CheckAsync();
+        Assert.Equal(string.Join(Environment.NewLine, "Loot history from ACCOUNT1:", "Phoenix: added 4 loot entries.", "Couldn't reach Raid Hub."),
+            Assert.Single(settings.Activity).Text);
+        Assert.False(settings.LootUploaded.ContainsKey("ACCOUNT1")); // the rest is still tried again
+    }
+
+    [Fact]
     public async Task ATeamThatTurnsItDownIsNamedAndTheRestStillGo()
     {
         Write(History);

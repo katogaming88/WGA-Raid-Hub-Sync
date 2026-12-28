@@ -406,6 +406,7 @@ public sealed class MainWindow : Form
             Line(entry.Text, top: 12);
             Line(When(entry.AtUtc), color: t.TextMuted);
         }
+        body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty }); // Room under the last one when scrolled down.
     }
 
     private void Status(string label, IReadOnlyDictionary<string, UploadStatus> all, string account)

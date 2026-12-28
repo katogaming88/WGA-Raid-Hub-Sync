@@ -54,7 +54,7 @@ public sealed class Settings
             settings.Teams ??= [];
             settings.Uploaded ??= [];
             settings.LootUploaded ??= [];
-            settings.Activity ??= [];
+            settings.Activity = settings.Activity?.Where(e => e is not null).ToList() ?? [];
             return settings;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)

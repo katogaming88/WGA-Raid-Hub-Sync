@@ -104,6 +104,29 @@ public sealed class GameUploaderTests : IDisposable
     }
 
     [Fact]
+    public async Task TheSameTroubleAtEveryGameSaveStaysOneLineAndEndsWithWhatWorked()
+    {
+        var uploader = Uploader();
+        foreach (var respond in new Func<HttpResponseMessage>[] { () => Ok(0, ["Someone-Realm"]), () => throw new HttpRequestException("no network") })
+        {
+            answer = respond;
+            settings.Activity.Clear();
+            for (var i = 0; i < 3; i++)
+            {
+                now += TimeSpan.FromMinutes(30);
+                Write(TwoCharacters);
+                await uploader.CheckAsync();
+            }
+            Assert.Equal(now, Assert.Single(settings.Activity).AtUtc);
+        }
+        answer = () => Ok(0);
+        now += TimeSpan.FromMinutes(30);
+        await uploader.CheckAsync();
+        Assert.Equal("Addon data from ACCOUNT1: Raid Hub already has it all.", settings.Activity[0].Text);
+        Assert.Equal(2, settings.Activity.Count);
+    }
+
+    [Fact]
     public void ActivityStaysShortAndSurvivesARestart()
     {
         var path = Path.Combine(root, "settings.json");
@@ -113,16 +136,19 @@ public sealed class GameUploaderTests : IDisposable
         Assert.Equal(Settings.ActivityKept, kept.Count);
         Assert.Equal(new ActivityEntry(now.AddMinutes(59), "Entry 59"), kept[0]);
         Assert.Equal(DateTimeKind.Utc, kept[0].AtUtc.Kind);
+        File.WriteAllText(path, """{"Activity":[null]}""");
+        Assert.Empty(Settings.Load(path).Activity);
     }
 
     [Fact]
     public void AnUnaskedPriorityCheckIsListedWhenItWroteOrFirstFailed()
     {
-        Assert.True(TrayApp.WorthListing(DataWrite.Written, repeated: true));
-        Assert.False(TrayApp.WorthListing(DataWrite.Unchanged, repeated: false));
-        Assert.True(TrayApp.WorthListing(null, repeated: false));
-        Assert.False(TrayApp.WorthListing(null, repeated: true));
-        Assert.True(TrayApp.WorthListing(DataWrite.Failed, repeated: false));
+        Assert.True(TrayApp.WorthListing(DataWrite.Written, repeated: true, afterFailure: false));
+        Assert.False(TrayApp.WorthListing(DataWrite.Unchanged, repeated: false, afterFailure: false));
+        Assert.True(TrayApp.WorthListing(DataWrite.Unchanged, repeated: false, afterFailure: true));
+        Assert.True(TrayApp.WorthListing(null, repeated: false, afterFailure: false));
+        Assert.False(TrayApp.WorthListing(null, repeated: true, afterFailure: true));
+        Assert.True(TrayApp.WorthListing(DataWrite.Failed, repeated: false, afterFailure: true));
     }
 
     [Fact]

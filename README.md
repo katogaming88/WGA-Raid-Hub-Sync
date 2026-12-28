@@ -118,9 +118,10 @@ what the last check did for each account.
 
 **Activity** lists the last 50 things Sync did, newest first, with the time:
 priority data written into the game, uploads that brought Raid Hub something
-new, and anything that failed, with the reason. The list is kept in
+new, and anything that failed, with the reason. Trouble that repeats stays one
+line with its latest time. The list is kept in
 `settings.json`, so it's still there after a restart. Checks that found nothing
-new aren't listed, unless you pressed Write now.
+new aren't listed, unless you pressed Write now or the last try failed.
 
 ## Building
 

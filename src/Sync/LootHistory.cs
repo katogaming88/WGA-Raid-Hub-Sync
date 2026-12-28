@@ -84,31 +84,39 @@ internal static partial class LootHistory
         Func<long, string?> teamName)
     {
         var rows = Rows(variables, nowUtc.ToLocalTime().Date.AddDays(-Days));
-        if (rows.Count == 0) return new(null, $"No loot in the last {Days} days.", NothingNew: true);
+        if (rows.Count == 0) return new(null, $"No loot in the last {Days} days.");
         if (settings.Teams.Count == 0) return new("rejected", "Tick a team under Teams to send loot.");
         // One line per team, so an officer on two teams sees which nights went where.
         var lines = new List<string>();
-        var nothingNew = true;
+        var addedLines = new List<string>();
+        var turnedDown = false;
         foreach (var team in settings.Teams.ToList())
         {
             var result = await api.LootAsync(k, team, rows, CancellationToken.None);
             var name = teamName(team) ?? "One of your teams";
-            nothingNew &= result is { Failure: null, Inserted: 0 };
             switch (result.Failure)
             {
                 case null:
                     lines.Add(result.Inserted > 0
                         ? $"{name}: added {result.Inserted} loot entr{(result.Inserted == 1 ? "y" : "ies")}."
                         : $"{name}: nothing new.");
+                    if (result.Inserted > 0) addedLines.Add(lines[^1]);
                     break;
-                case "forbidden": lines.Add($"{name}: not sent. Only the team leader can import loot there."); break;
+                case "forbidden":
+                    lines.Add($"{name}: not sent. Only the team leader can import loot there.");
+                    turnedDown = true;
+                    break;
                 case "unlinked": return new("unlinked", "");
-                case "rejected": return new("rejected", "Raid Hub rejected the loot history. Will try again after the next save.");
+                case "rejected": return Partly("rejected", "Raid Hub rejected the loot history. Will try again after the next save.");
                 // A team that went through is sent again with the rest; Raid Hub skips what it already has.
-                default: return new("unreachable", "Couldn't reach Raid Hub.");
+                default: return Partly("unreachable", "Couldn't reach Raid Hub.");
             }
         }
-        return new(null, string.Join(Environment.NewLine, lines), nothingNew);
+        return new(null, string.Join(Environment.NewLine, lines), Added: addedLines.Count > 0, Problem: turnedDown);
+
+        // What went in before it failed is said now: the next try finds it already there.
+        Sent Partly(string failure, string text) =>
+            new(failure, string.Join(Environment.NewLine, [.. addedLines, text]), Added: addedLines.Count > 0);
     }
 
     private static string? Text(JsonObject entry, string key) =>

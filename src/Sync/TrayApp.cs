@@ -52,6 +52,9 @@ public sealed class TrayApp : ApplicationContext
     public string? PriorityNote { get; private set; }
     public DateTime? PriorityAt { get; private set; }
     private bool writingPriority;
+    // Write now was pressed and hasn't been answered yet; set during a write already running, that write answers it.
+    private bool priorityAsked;
+    private bool priorityFailed;
     private readonly GameUploader uploader;
     private readonly GameUploader lootUploader;
     // The game writes the saved file when you log out; this is how soon after that Sync notices.
@@ -359,9 +362,11 @@ public sealed class TrayApp : ApplicationContext
     public async Task WritePriorityAsync(bool asked = false)
     {
         var used = key;
-        if (used is null || writingPriority) return;
-        if (PriorityTeamId is not { } team) { SayPriority("Tick a team under Teams to put its priority data in the game.", asked); return; }
-        if (Folder is null) { SayPriority("Couldn't find World of Warcraft. Choose its folder under Game accounts.", asked); return; }
+        if (used is null) return;
+        priorityAsked |= asked;
+        if (writingPriority) return;
+        if (PriorityTeamId is not { } team) { SayPriority("Tick a team under Teams to put its priority data in the game.", list: false); return; }
+        if (Folder is null) { SayPriority("Couldn't find World of Warcraft. Choose its folder under Game accounts.", list: false); return; }
         var name = Teams?.FirstOrDefault(t => t.Id == team)?.Name ?? "the team";
 
         writingPriority = true;
@@ -392,21 +397,33 @@ public sealed class TrayApp : ApplicationContext
         finally
         {
             writingPriority = false;
-            if (note is not null) SayPriority(note, asked || WorthListing(outcome, repeated: note == PriorityNote));
+            if (note is not null)
+            {
+                var list = WorthListing(outcome, repeated: note == PriorityNote, afterFailure: priorityFailed);
+                priorityFailed = outcome is not (DataWrite.Written or DataWrite.Unchanged);
+                SayPriority(note, list);
+            }
+            priorityAsked = false;
         }
     }
 
     /// <summary>
-    /// Whether a check nobody asked for goes on the Activity page: a write does, "already up to date" doesn't, and a
-    /// failure does once, not every half hour.
+    /// Whether a check nobody asked for goes on the Activity page: a write does, a failure does once and not every half
+    /// hour, and "already up to date" only does after a failure, so the failure isn't the last word.
     /// </summary>
-    internal static bool WorthListing(DataWrite? outcome, bool repeated) =>
-        outcome is DataWrite.Written || (outcome is not DataWrite.Unchanged && !repeated);
+    internal static bool WorthListing(DataWrite? outcome, bool repeated, bool afterFailure) => outcome switch
+    {
+        DataWrite.Written => true,
+        DataWrite.Unchanged => afterFailure,
+        _ => !repeated,
+    };
 
     private void SayPriority(string note, bool list)
     {
         PriorityNote = note;
         PriorityAt = DateTime.Now;
+        list |= priorityAsked;
+        priorityAsked = false;
         if (list)
         {
             Settings.AddActivity(note, DateTime.UtcNow);
