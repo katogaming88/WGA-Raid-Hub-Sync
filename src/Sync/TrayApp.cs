@@ -371,6 +371,7 @@ public sealed class TrayApp : ApplicationContext
 
         writingPriority = true;
         string? note = null;
+        var again = false;
         DataWrite? outcome = null; // Null when Raid Hub gave no data to write.
         try
         {
@@ -379,6 +380,12 @@ public sealed class TrayApp : ApplicationContext
             if (result.Failure == "unlinked")
             {
                 Refused();
+                return;
+            }
+            // Another team was picked while this was out: its own write found this one running and stopped.
+            if (PriorityTeamId != team)
+            {
+                again = true;
                 return;
             }
             DataWriteResult written = default;
@@ -403,7 +410,9 @@ public sealed class TrayApp : ApplicationContext
                 priorityFailed = outcome is not (DataWrite.Written or DataWrite.Unchanged);
                 SayPriority(note, list);
             }
-            priorityAsked = false;
+            // A Write now pressed meanwhile is answered by the new team's write.
+            if (again) await WritePriorityAsync();
+            else priorityAsked = false;
         }
     }
 
