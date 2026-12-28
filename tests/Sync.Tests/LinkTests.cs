@@ -160,6 +160,15 @@ public sealed class LinkTests : IDisposable
     }
 
     [Fact]
+    public async Task LinkedCharactersComeWithTheTeamsAndAreNullWhenLeftOut()
+    {
+        var sent = new Stub((_, _) => Json(HttpStatusCode.OK, new { teams = Array.Empty<object>(), characters = new[] { "A-R" } }));
+        Assert.Equal(["A-R"], (await new SyncApi(new HttpClient(sent), "https://x").TeamsAsync("k", default)).Characters!);
+        var left = new Stub((_, _) => Json(HttpStatusCode.OK, new { teams = Array.Empty<object>() }));
+        Assert.Null((await new SyncApi(new HttpClient(left), "https://x").TeamsAsync("k", default)).Characters);
+    }
+
+    [Fact]
     public async Task ARefusedKeyIsNotMistakenForAnOutage()
     {
         var refused = new Stub((_, _) => Json(HttpStatusCode.Unauthorized, new { error = "unlinked" }));
