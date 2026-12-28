@@ -52,7 +52,7 @@ To open it:
    <img src="docs/install/3-install-anyway.png" alt="The app isn't a Microsoft-verified app, with Install anyway marked" width="400">
 
 Windows remembers your choice, so you only do this once for each version.
-(The pictures below show an older file name; the screens are the same.)
+(The pictures above show an older file name; the screens are the same.)
 
 ### After it opens
 
