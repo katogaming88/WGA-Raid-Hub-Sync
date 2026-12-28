@@ -20,7 +20,7 @@ Sync runs on Windows 10 or 11. You don't need anything else installed.
    password) and opens. It's in the Start menu, and in Windows Settings >
    Apps, where you can uninstall it.
 
-Sync checks for a new version when it starts and once a day. When there is
+Sync checks for a new version when it starts and every hour. When there is
 one, **Update now** on Overview (or in the tray menu) installs it and reopens
 Sync; your settings and the link to Raid Hub stay. You can also run the newest
 setup by hand: quit Sync first. Uninstalling
