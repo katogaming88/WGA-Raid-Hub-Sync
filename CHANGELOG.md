@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.10.1...v0.11.0) (2026-12-28)
+
+
+### Features
+
+* the Game accounts page shows the characters linked on Raid Hub ([#62](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/62)) ([5af2b54](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/5af2b54183e32507a3fd848185093a23d3224045))
+
 ## [0.10.1](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.10.0...v0.10.1) (2026-12-28)
 
 
