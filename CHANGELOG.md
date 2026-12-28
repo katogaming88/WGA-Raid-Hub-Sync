@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.10.0...v0.10.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* switching the in-game team during a check no longer keeps the old team's data ([#60](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/60)) ([4658b46](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/4658b46281189df4818cf29e93a79cc88b2dd8cc)), closes [#58](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/58)
+
 ## [0.10.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.9.2...v0.10.0) (2026-12-28)
 
 
