@@ -52,6 +52,9 @@ public sealed class TrayApp : ApplicationContext
     public string? PriorityNote { get; private set; }
     public DateTime? PriorityAt { get; private set; }
     private bool writingPriority;
+    // Write now was pressed and hasn't been answered yet; set during a write already running, that write answers it.
+    private bool priorityAsked;
+    private bool priorityFailed;
     private readonly GameUploader uploader;
     private readonly GameUploader lootUploader;
     // The game writes the saved file when you log out; this is how soon after that Sync notices.
@@ -104,9 +107,9 @@ public sealed class TrayApp : ApplicationContext
         priorityTimer.Tick += (_, _) => _ = WritePriorityAsync();
         priorityTimer.Start();
         uploader = new GameUploader(api, Settings, () => key, () => Folder,
-            unlinked: () => { Forget(); Settings.KeyRefused = true; Save(); }, Save, () => Changed?.Invoke());
+            unlinked: Refused, Save, () => Changed?.Invoke());
         lootUploader = new GameUploader(api, Settings, () => key, () => Folder,
-            unlinked: () => { Forget(); Settings.KeyRefused = true; Save(); }, Save, () => Changed?.Invoke(), kind: LootHistory.Kind(id => Teams?.FirstOrDefault(t => t.Id == id)?.Name));
+            unlinked: Refused, Save, () => Changed?.Invoke(), kind: LootHistory.Kind(id => Teams?.FirstOrDefault(t => t.Id == id)?.Name));
         uploadTimer.Tick += (_, _) => _ = CheckUploadsAsync();
         uploadTimer.Start();
         _ = CheckUploadsAsync();
@@ -273,6 +276,15 @@ public sealed class TrayApp : ApplicationContext
         Save();
     }
 
+    /// <summary>The site stopped accepting the key: it's dropped, and linking is offered again with the reason.</summary>
+    private void Refused()
+    {
+        Forget();
+        Settings.KeyRefused = true;
+        Settings.AddActivity("Signed out of Raid Hub. This computer was unlinked, or you're no longer on a loot council.", DateTime.UtcNow);
+        Save();
+    }
+
     private void Forget()
     {
         DeviceKey.Delete(DeviceKey.DefaultPath);
@@ -306,9 +318,7 @@ public sealed class TrayApp : ApplicationContext
         }
         if (result.Refused)
         {
-            Forget();
-            Settings.KeyRefused = true;
-            Save();
+            Refused();
             return;
         }
         TeamsFailed = result.Teams is null;
@@ -347,47 +357,79 @@ public sealed class TrayApp : ApplicationContext
     /// <summary>
     /// Fetches the chosen team's priority data and writes it into the game as a data addon, for the main addon to read
     /// at the next login or /reload. The game keeps whatever it already has when the site can't be reached.
+    /// Asked: the officer pressed Write now, so the Activity page lists the answer whatever it is.
     /// </summary>
-    public async Task WritePriorityAsync()
+    public async Task WritePriorityAsync(bool asked = false)
     {
         var used = key;
-        if (used is null || writingPriority) return;
-        if (PriorityTeamId is not { } team) { SayPriority("Tick a team under Teams to put its priority data in the game."); return; }
-        if (Folder is null) { SayPriority("Couldn't find World of Warcraft. Choose its folder under Game accounts."); return; }
+        if (used is null) return;
+        priorityAsked |= asked;
+        if (writingPriority) return;
+        if (PriorityTeamId is not { } team) { SayPriority("Tick a team under Teams to put its priority data in the game.", list: false); return; }
+        if (Folder is null) { SayPriority("Couldn't find World of Warcraft. Choose its folder under Game accounts.", list: false); return; }
         var name = Teams?.FirstOrDefault(t => t.Id == team)?.Name ?? "the team";
 
         writingPriority = true;
         string? note = null;
+        DataWrite? outcome = null; // Null when Raid Hub gave no data to write.
         try
         {
             var result = await api.ExportAsync(used, team, CancellationToken.None);
             if (key != used) return; // Unlinked or linked again while this was out.
             if (result.Failure == "unlinked")
             {
-                Forget();
-                Settings.KeyRefused = true;
-                Save();
+                Refused();
                 return;
+            }
+            DataWriteResult written = default;
+            if (result.Failure is null)
+            {
+                written = DataAddon.Write(Path.Combine(Folder, "Interface", "AddOns"), result.Export!.Value);
+                outcome = written.Outcome;
             }
             note = result.Failure switch
             {
                 "forbidden" => $"You no longer have access to priority data for {name}. Pick another team, or ask for loot council access.",
                 not null => "Couldn't reach Raid Hub. Your in-game priority data hasn't changed.",
-                _ => Describe(DataAddon.Write(Path.Combine(Folder, "Interface", "AddOns"), result.Export!.Value), name),
+                _ => Describe(written, name),
             };
         }
         finally
         {
             writingPriority = false;
-            if (note is not null) SayPriority(note);
+            if (note is not null)
+            {
+                var list = WorthListing(outcome, repeated: note == PriorityNote, afterFailure: priorityFailed);
+                priorityFailed = outcome is not (DataWrite.Written or DataWrite.Unchanged);
+                SayPriority(note, list);
+            }
+            priorityAsked = false;
         }
     }
 
-    private void SayPriority(string note)
+    /// <summary>
+    /// Whether a check nobody asked for goes on the Activity page: a write does, a failure does once and not every half
+    /// hour, and "already up to date" only does after a failure, so the failure isn't the last word.
+    /// </summary>
+    internal static bool WorthListing(DataWrite? outcome, bool repeated, bool afterFailure) => outcome switch
+    {
+        DataWrite.Written => true,
+        DataWrite.Unchanged => afterFailure,
+        _ => !repeated,
+    };
+
+    private void SayPriority(string note, bool list)
     {
         PriorityNote = note;
         PriorityAt = DateTime.Now;
-        Changed?.Invoke();
+        list |= priorityAsked;
+        priorityAsked = false;
+        if (list)
+        {
+            Settings.AddActivity(note, DateTime.UtcNow);
+            Save();
+        }
+        else Changed?.Invoke();
     }
 
     internal static string Describe(DataWriteResult result, string team) => result.Outcome switch

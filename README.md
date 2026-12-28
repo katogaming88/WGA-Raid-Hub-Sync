@@ -99,7 +99,7 @@ team's priority data at a time), Sync fetches the priority data from Raid Hub
 and writes it as a small addon, `Interface\AddOns\WGA_RaidHub_Data`, which
 the main addon reads at your next login or `/reload`, in place of copying the
 export and running `/rcpl import`. It checks on start, when you change the
-pick, every 30 minutes, and when you press Write it now. It only ever
+pick, every 30 minutes, and when you press Write now. It only ever
 overwrites a file it wrote itself (each carries a marker, and the data file
 a revision and a hash), writes to a temporary file and swaps it in, does
 nothing when the data hasn't changed (except to refresh the file's time once
@@ -115,6 +115,13 @@ file stays where it is and Sync tries again after a minute, two, five, then
 every fifteen. A file that is too big to send waits for the game to save it
 again. Sync only reads the file; it never changes it. The Uploads page shows
 what the last check did for each account.
+
+**Activity** lists the last 50 things Sync did, newest first, with the time:
+priority data written into the game, uploads that brought Raid Hub something
+new, and anything that failed, with the reason. Trouble that repeats stays one
+line with its latest time. The list is kept in
+`settings.json`, so it's still there after a restart. Checks that found nothing
+new aren't listed, unless you pressed Write now or the last try failed.
 
 ## Building
 

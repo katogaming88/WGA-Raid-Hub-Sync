@@ -78,6 +78,80 @@ public sealed class GameUploaderTests : IDisposable
     }
 
     [Fact]
+    public async Task ActivityListsAnUploadAndAFailureOnceButNotACheckWithNothingNew()
+    {
+        Write(TwoCharacters);
+        answer = () => throw new HttpRequestException("no network");
+        var uploader = Uploader();
+        await uploader.CheckAsync();
+        now += TimeSpan.FromMinutes(2);
+        await uploader.CheckAsync(); // fails again: not listed again
+        Assert.Equal(2, sent.Count);
+        Assert.Equal("Addon data from ACCOUNT1: Couldn't reach Raid Hub.", Assert.Single(settings.Activity).Text);
+        Assert.Equal(1, saves); // kept even if Sync closes now
+
+        answer = () => Ok(1);
+        now += TimeSpan.FromMinutes(5);
+        await uploader.CheckAsync();
+        Assert.Equal(new ActivityEntry(now, "Addon data from ACCOUNT1: Uploaded 1 character."), settings.Activity[0]);
+
+        answer = () => Ok(0);
+        now += TimeSpan.FromMinutes(5);
+        Write(TwoCharacters);
+        await uploader.CheckAsync();
+        Assert.Equal(4, sent.Count);
+        Assert.Equal(2, settings.Activity.Count);
+    }
+
+    [Fact]
+    public async Task TheSameTroubleAtEveryGameSaveStaysOneLineAndEndsWithWhatWorked()
+    {
+        var uploader = Uploader();
+        foreach (var respond in new Func<HttpResponseMessage>[] { () => Ok(0, ["Someone-Realm"]), () => throw new HttpRequestException("no network") })
+        {
+            answer = respond;
+            settings.Activity.Clear();
+            for (var i = 0; i < 3; i++)
+            {
+                now += TimeSpan.FromMinutes(30);
+                Write(TwoCharacters);
+                await uploader.CheckAsync();
+            }
+            Assert.Equal(now, Assert.Single(settings.Activity).AtUtc);
+        }
+        answer = () => Ok(0);
+        now += TimeSpan.FromMinutes(30);
+        await uploader.CheckAsync();
+        Assert.Equal("Addon data from ACCOUNT1: Raid Hub already has it all.", settings.Activity[0].Text);
+        Assert.Equal(2, settings.Activity.Count);
+    }
+
+    [Fact]
+    public void ActivityStaysShortAndSurvivesARestart()
+    {
+        var path = Path.Combine(root, "settings.json");
+        for (var i = 0; i < 60; i++) settings.AddActivity($"Entry {i}", now.AddMinutes(i));
+        Assert.True(settings.TrySave(path));
+        var kept = Settings.Load(path).Activity;
+        Assert.Equal(Settings.ActivityKept, kept.Count);
+        Assert.Equal(new ActivityEntry(now.AddMinutes(59), "Entry 59"), kept[0]);
+        Assert.Equal(DateTimeKind.Utc, kept[0].AtUtc.Kind);
+        File.WriteAllText(path, """{"Activity":[null]}""");
+        Assert.Empty(Settings.Load(path).Activity);
+    }
+
+    [Fact]
+    public void AnUnaskedPriorityCheckIsListedWhenItWroteOrFirstFailed()
+    {
+        Assert.True(TrayApp.WorthListing(DataWrite.Written, repeated: true, afterFailure: false));
+        Assert.False(TrayApp.WorthListing(DataWrite.Unchanged, repeated: false, afterFailure: false));
+        Assert.True(TrayApp.WorthListing(DataWrite.Unchanged, repeated: false, afterFailure: true));
+        Assert.True(TrayApp.WorthListing(null, repeated: false, afterFailure: false));
+        Assert.False(TrayApp.WorthListing(null, repeated: true, afterFailure: true));
+        Assert.True(TrayApp.WorthListing(DataWrite.Failed, repeated: false, afterFailure: true));
+    }
+
+    [Fact]
     public async Task WaitsWhileTheGameIsStillWritingTheFile()
     {
         Write(TwoCharacters, quietFor: TimeSpan.FromSeconds(3));

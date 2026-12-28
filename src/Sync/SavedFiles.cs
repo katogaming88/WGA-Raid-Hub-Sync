@@ -16,7 +16,7 @@ internal static class SavedFiles
     /// <summary>The upload endpoint refuses more than this, so a file that makes more is not retried.</summary>
     public const int MaxFileBytes = 20 * 1024 * 1024;
 
-    public static readonly SavedKind Kind = new(FileName, MaxFileBytes, s => s.Uploaded,
+    public static readonly SavedKind Kind = new("Addon data", FileName, MaxFileBytes, s => s.Uploaded,
         (api, k, _, variables, _) => GameUploader.SendGameData(api, k, variables));
 
     /// <summary>

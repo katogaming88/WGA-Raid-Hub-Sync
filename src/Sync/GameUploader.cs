@@ -9,15 +9,17 @@ public sealed record UploadStatus(string Text, DateTime AtUtc);
 /// <summary>
 /// What a send did: Failure null when it went through (or there was nothing to send); otherwise "unlinked",
 /// "too_large" or "rejected" (not retried until the file changes), or anything else (retried after a wait).
+/// Added: Raid Hub got something new, even if the rest failed. Problem: it went through, but part was turned down.
+/// With neither, the Activity page leaves it out.
 /// </summary>
-internal readonly record struct Sent(string? Failure, string Text);
+internal readonly record struct Sent(string? Failure, string Text, bool Added = false, bool Problem = false);
 
 /// <summary>
-/// One saved file Sync sends: its name, the size it refuses to read past, where each account's last sent version is
+/// One saved file Sync sends: what the pages call it, its name, the size it refuses to read past, where each account's last sent version is
 /// kept, and how its contents go to Raid Hub. The addon's saved data and RCLootCouncil's loot history are the two.
 /// </summary>
 internal sealed record SavedKind(
-    string FileName, long MaxBytes, Func<Settings, Dictionary<string, long>> Uploaded,
+    string Label, string FileName, long MaxBytes, Func<Settings, Dictionary<string, long>> Uploaded,
     Func<SyncApi, string, Settings, Dictionary<string, JsonNode?>, DateTime, Task<Sent>> Send);
 
 /// <summary>
@@ -139,13 +141,17 @@ internal sealed class GameUploader(
         var sent = await kind.Send(api, k, settings, variables, now());
         if (key() != k) return;
         // Sent with what was picked before a resend was asked (a team ticked meanwhile): the next check sends it again.
-        if (resends != asked) return;
+        if (resends != asked)
+        {
+            if (sent.Added) { Record(account, sent.Text, added: true); save(); }
+            return;
+        }
         switch (sent.Failure)
         {
-            case null: Done(account, modified, sent.Text); break;
+            case null: Done(account, modified, sent); break;
             case "unlinked": unlinked(); break;
-            case "too_large" or "rejected": Stop(account, modified, sent.Text); break;
-            default: Retry(account, modified, sent.Text); break;
+            case "too_large" or "rejected": Stop(account, modified, sent.Text, sent.Added); break;
+            default: Retry(account, modified, sent.Text, sent.Added); break;
         }
     }
 
@@ -156,7 +162,7 @@ internal sealed class GameUploader(
         var result = await api.UploadAsync(k, payload, CancellationToken.None);
         return result.Failure switch
         {
-            null => new(null, Summary(result)),
+            null => new(null, Summary(result), Added: result.Written is { Count: > 0 }, Problem: result.Refused is { Count: > 0 }),
             "too_large" => new("too_large", "The saved file is too big to send (over about 1 MB). Will try again after the next save."),
             "rejected" => new("rejected", "Raid Hub rejected the saved file. Will try again after the next save."),
             var f => new(f, "Couldn't reach Raid Hub."),
@@ -175,29 +181,49 @@ internal sealed class GameUploader(
         return $"{text} Skipped {names}: not yours, and not on a team you're on the loot council for.";
     }
 
-    private void Done(string account, DateTime modified, string text)
+    private void Done(string account, DateTime modified, Sent sent)
     {
         kind.Uploaded(settings)[account] = modified.Ticks;
         settings.LastUploadUtc = now();
-        failures.Remove(account);
-        Say(account, text);
+        var recovered = failures.Remove(account);
+        Say(account, sent.Text);
+        // Listed after a failure even with nothing new, so the failure isn't the last word.
+        if (sent.Added || sent.Problem || recovered) Record(account, sent.Text, sent.Added);
         save();
     }
 
     /// <summary>A try that failed for a reason that may pass: tried again after a wait that grows.</summary>
-    private void Retry(string account, DateTime modified, string text)
+    private void Retry(string account, DateTime modified, string text, bool added = false)
     {
         var count = failures.TryGetValue(account, out var f) && f.ModifiedUtc == modified ? f.Count + 1 : 1;
         var wait = SavedFiles.Backoff(count);
         failures[account] = new Failure(modified, count, now() + wait);
+        // Listed once, not at every try, unless this one got part of it through.
+        if (count == 1 || added) { Record(account, text, added); save(); }
         Say(account, $"{text} Trying again in {(wait.TotalMinutes <= 1 ? "a minute" : $"{wait.TotalMinutes:0} minutes")}.");
     }
 
     /// <summary>A try that will fail the same way again: nothing more until the game saves the file again.</summary>
-    private void Stop(string account, DateTime modified, string text)
+    private void Stop(string account, DateTime modified, string text, bool added = false)
     {
         failures[account] = new Failure(modified, int.MaxValue, DateTime.MaxValue);
         Say(account, text);
+        Record(account, text, added);
+        save();
+    }
+
+    /// <summary>
+    /// Lists it on the Activity page. When nothing was added and it says the same as this account's last line, it takes
+    /// that line's place, so the same trouble at every game save stays one line with the latest time.
+    /// </summary>
+    private void Record(string account, string text, bool added)
+    {
+        var heading = $"{kind.Label} from {account}:";
+        // One line per team goes under the heading, like on the Uploads page.
+        var line = $"{heading}{(text.Contains(Environment.NewLine) ? Environment.NewLine : " ")}{text}";
+        var last = settings.Activity.FirstOrDefault(e => e.Text.StartsWith(heading, StringComparison.Ordinal));
+        if (!added && last?.Text == line) settings.Activity.Remove(last);
+        settings.AddActivity(line, now());
     }
 
     private void Say(string account, string text)
