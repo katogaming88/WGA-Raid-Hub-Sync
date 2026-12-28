@@ -47,6 +47,8 @@ public sealed class TrayApp : ApplicationContext
     public IReadOnlyList<Team>? Teams { get; private set; }
     public bool TeamsLoading { get; private set; }
     public bool TeamsFailed { get; private set; }
+    /// <summary>The characters linked to this account on Raid Hub, read with the teams; empty until then.</summary>
+    public IReadOnlyList<string> LinkedCharacters { get; private set; } = [];
 
     /// <summary>What the last write of priority data into the game did, shown on the Uploads page.</summary>
     public string? PriorityNote { get; private set; }
@@ -290,6 +292,7 @@ public sealed class TrayApp : ApplicationContext
         DeviceKey.Delete(DeviceKey.DefaultPath);
         key = null;
         Teams = null;
+        LinkedCharacters = [];
         LinkNote = null;
         PriorityNote = null;
         uploader?.Reset();
@@ -323,6 +326,7 @@ public sealed class TrayApp : ApplicationContext
         }
         TeamsFailed = result.Teams is null;
         Teams = result.Teams ?? Teams;
+        LinkedCharacters = result.Characters ?? LinkedCharacters;
         // A team the officer no longer sits on can't stay ticked.
         if (result.Teams is not null && Settings.Teams.RemoveAll(id => result.Teams.All(t => t.Id != id)) > 0) Save();
         else Changed?.Invoke();

@@ -90,8 +90,16 @@ public sealed class WowFoldersTests : IDisposable
     public void DescribeShowsThreeCharactersThenACount()
     {
         var account = new GameAccount("KATO#1", "", ["A-R", "B-R", "C-R", "D-R", "E-R"]);
-        Assert.Equal("A-R, B-R, C-R, +2 more", MainWindow.Describe(account));
-        Assert.Equal("", MainWindow.Describe(new GameAccount("EMPTY", "", [])));
+        Assert.Equal("A-R, B-R, C-R, +2 more", MainWindow.Describe(account, []));
+        Assert.Equal("", MainWindow.Describe(new GameAccount("EMPTY", "", []), []));
+    }
+
+    [Fact]
+    public void DescribeShowsTheCharactersLinkedOnRaidHub()
+    {
+        var account = new GameAccount("KATO#1", "", ["A-R", "B-R", "C-R", "D-R", "Fxd-Area 52"]);
+        Assert.Equal("D-R, Fxd-Area 52, +3 more", MainWindow.Describe(account, ["fxd-Area52", "D-R", "Elsewhere-R"]));
+        Assert.Equal("A-R, B-R, C-R, +2 more", MainWindow.Describe(account, ["Elsewhere-R"]));
     }
 
     [Fact]

@@ -10,8 +10,11 @@ public sealed record Team(long Id, string Name);
 /// <summary>Key set on success; otherwise the site's reason ("expired", "wrong_secret") or "unreachable".</summary>
 internal readonly record struct LinkResult(string? Key, string? Error);
 
-/// <summary>Teams on success; Refused when the site no longer accepts the key; both empty when the site can't be reached.</summary>
-internal readonly record struct TeamsResult(IReadOnlyList<Team>? Teams, bool Refused);
+/// <summary>
+/// Teams on success; Refused when the site no longer accepts the key; both empty when the site can't be reached.
+/// Characters is the "Name-Realm" of each one linked to this account on Raid Hub, or null when the site didn't send them.
+/// </summary>
+internal readonly record struct TeamsResult(IReadOnlyList<Team>? Teams, bool Refused, IReadOnlyList<string>? Characters = null);
 
 /// <summary>The export on success; otherwise "unlinked" (the site no longer accepts the key), "forbidden" (not this team's loot council) or "unreachable".</summary>
 internal readonly record struct ExportResult(JsonElement? Export, string? Failure);
@@ -134,7 +137,9 @@ internal sealed class SyncApi(HttpClient http, string url)
             var teams = body.GetProperty("teams").EnumerateArray()
                 .Select(t => new Team(t.GetProperty("id").GetInt64(), t.GetProperty("name").GetString() ?? ""))
                 .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ToList();
-            return new(teams, false);
+            var characters = body.TryGetProperty("characters", out var list) && list.ValueKind == JsonValueKind.Array
+                ? Names(body, "characters") : null;
+            return new(teams, false, characters);
         }
         catch (Exception e) when (e is HttpRequestException or JsonException or KeyNotFoundException or InvalidOperationException or TaskCanceledException or NotSupportedException)
         {

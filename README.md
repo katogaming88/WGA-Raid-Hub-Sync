@@ -83,7 +83,8 @@ guildmates.
 Early. Sync opens a window (Overview, Teams, Game accounts, Uploads,
 Activity), and closing it quits Sync unless you choose to keep it running in
 the tray. It finds your World of Warcraft folder (or lets you
-choose it), and lists each game account with its characters so you can tick
+choose it), and lists each game account with the characters you have linked on Raid Hub (or,
+with none there, the ones played most recently) so you can tick
 which ones to sync. The Settings page, at the foot of the sidebar, sets whether Sync starts with Windows,
 whether it starts minimized to the tray, and what closing the window does.
 

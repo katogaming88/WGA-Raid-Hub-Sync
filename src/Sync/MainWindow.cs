@@ -155,7 +155,7 @@ public sealed class MainWindow : Form
         button.FlatAppearance.BorderSize = 0;
         button.FlatAppearance.MouseOverBackColor = t.NavSelected;
         // Teams are read fresh each time the page is opened.
-        button.Click += (_, _) => { page = name; if (name == "Teams") _ = app.RefreshTeamsAsync(); Render(); };
+        button.Click += (_, _) => { page = name; if (name is "Teams" or "Game accounts") _ = app.RefreshTeamsAsync(); Render(); };
         return button;
     }
 
@@ -338,15 +338,22 @@ public sealed class MainWindow : Form
         row.Controls.Add(button);
         body.Controls.Add(row);
         // On their own wrapped line: beside the name they pushed Hide off the window.
-        if (account.Characters.Count > 0) Line(Describe(account), color: t.TextMuted);
+        if (account.Characters.Count > 0) Line(Describe(account, app.LinkedCharacters), color: t.TextMuted);
     }
 
-    /// <summary>"Katorri-Stormrage, Alt-Stormrage, +3 more", so it's clear which account is which.</summary>
-    internal static string Describe(GameAccount account)
+    /// <summary>
+    /// "Katorri-Stormrage, Alt-Stormrage, +3 more", so it's clear which account is which: the characters linked on
+    /// Raid Hub, or with none of those here, the three most recently played.
+    /// </summary>
+    internal static string Describe(GameAccount account, IEnumerable<string> linked)
     {
-        const int shown = 3;
-        var names = account.Characters.Take(shown).ToList();
-        if (account.Characters.Count > shown) names.Add($"+{account.Characters.Count - shown} more");
+        // Raid Hub and the game's folders don't always agree on a realm's spaces or capitals.
+        static string Key(string name) => name.Replace(" ", "");
+        var keys = linked.Select(Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var names = account.Characters.Where(c => keys.Contains(Key(c))).ToList();
+        if (names.Count == 0) names = account.Characters.Take(3).ToList();
+        var rest = account.Characters.Count - names.Count;
+        if (rest > 0) names.Add($"+{rest} more");
         return string.Join(", ", names);
     }
 
