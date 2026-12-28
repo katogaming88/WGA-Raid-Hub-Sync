@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.2](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.9.1...v0.9.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* Sync checks for a new version every hour while it's open ([#54](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/54)) ([1fae46f](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/1fae46f5cb6670a82ce89b58485aaa47ed4baa31))
+
 ## [0.9.1](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.9.0...v0.9.1) (2026-12-27)
 
 
