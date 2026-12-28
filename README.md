@@ -27,11 +27,6 @@ setup by hand: quit Sync first. Uninstalling
 removes the app and its start-with-Windows entry; your settings stay in
 `%LOCALAPPDATA%\WGA Raid Hub Sync`.
 
-Rather not install? Each release also has [WGA-Raid-Hub-Sync.exe](https://github.com/katogaming88/WGA-Raid-Hub-Sync/releases/latest/download/WGA-Raid-Hub-Sync.exe),
-the same app as one file you can keep anywhere and open. If you move or
-replace it, Sync stops starting with Windows until you turn that on again
-under Settings.
-
 ### "Windows protected your PC"
 
 The first time you run the setup, Windows will probably show a screen saying
@@ -57,7 +52,7 @@ To open it:
    <img src="docs/install/3-install-anyway.png" alt="The app isn't a Microsoft-verified app, with Install anyway marked" width="400">
 
 Windows remembers your choice, so you only do this once for each version.
-(The pictures below show the plain app's name; the setup's screens are the same.)
+(The pictures below show an older file name; the screens are the same.)
 
 ### After it opens
 

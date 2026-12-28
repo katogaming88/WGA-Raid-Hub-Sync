@@ -25,12 +25,11 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  # #21, #27: each release carries the app as a setup program an officer downloads and
-  # runs, and as the plain exe (self-contained, no .NET install, fonts built in). Unsigned
-  # for now (#5); the README's install steps cover Windows' warning. The names never
-  # change, so releases/latest/download/WGA-Raid-Hub-Sync-Setup.exe (and the plain
-  # exe's) always fetch the newest (the site's Download button uses one, #2116 in the
-  # main repo).
+  # #21, #27, #35: each release carries the app as a setup program an officer downloads
+  # and runs (self-contained, no .NET install, fonts built in). Unsigned for now (#5); the
+  # README's install steps cover Windows' warning. The name never changes, so
+  # releases/latest/download/WGA-Raid-Hub-Sync-Setup.exe always fetches the newest (the
+  # site's Download button uses it, #2116 in the main repo).
   attach-build:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created }}
@@ -50,6 +49,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
-        run: |
-          Move-Item "publish/WGA Raid Hub Sync.exe" WGA-Raid-Hub-Sync.exe
-          gh release upload $env:TAG WGA-Raid-Hub-Sync.exe installer-out/WGA-Raid-Hub-Sync-Setup.exe --clobber --repo "${{ github.repository }}"
+        run: gh release upload $env:TAG installer-out/WGA-Raid-Hub-Sync-Setup.exe --clobber --repo "${{ github.repository }}"
