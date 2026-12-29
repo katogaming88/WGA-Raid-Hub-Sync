@@ -6,19 +6,20 @@ namespace Sync;
 
 /// <summary>
 /// The site's colors (app/src/styles/tokens.css on the site repo), light or dark to match Windows.
+/// Hover and NavSelected are Sync's own, stronger than the site's (sync #63).
 /// Read when the window opens; a theme change shows the next time it opens.
 /// </summary>
 public sealed record Theme(
-    bool Dark, Color Page, Color Sidebar, Color Panel, Color NavSelected, Color Border, Color BorderStrong,
-    Color Text, Color TextMuted, Color Brand, Color Button, Color ButtonText, Color EmberText)
+    bool Dark, Color Page, Color Sidebar, Color Panel, Color Raised, Color Hover, Color NavSelected, Color Border, Color BorderStrong,
+    Color Text, Color TextMuted, Color Brand, Color Button, Color ButtonHover, Color ButtonText, Color EmberText)
 {
     public static readonly Theme DarkTheme = new(true,
-        Hex("#0b0e13"), Hex("#0f131a"), Hex("#131820"), Hex("#1a2029"), Hex("#212833"), Hex("#2c3441"),
-        Hex("#e6ebf2"), Hex("#9da8b8"), Hex("#5b9cf5"), Hex("#f2703f"), Hex("#1c0b04"), Hex("#f2703f"));
+        Hex("#0b0e13"), Hex("#0f131a"), Hex("#131820"), Hex("#1a2029"), Hex("#212833"), Hex("#18283f"), Hex("#212833"), Hex("#2c3441"),
+        Hex("#e6ebf2"), Hex("#9da8b8"), Hex("#5b9cf5"), Hex("#f2703f"), Hex("#ff7b45"), Hex("#1c0b04"), Hex("#f2703f"));
 
     public static readonly Theme LightTheme = new(false,
-        Hex("#e4e9f0"), Hex("#dae1ea"), Hex("#f6f8fb"), Hex("#f6f8fb"), Hex("#cfd7e2"), Hex("#bcc7d5"),
-        Hex("#0f1623"), Hex("#46505f"), Hex("#255fc0"), Hex("#c24a14"), Hex("#ffffff"), Hex("#a63a0a"));
+        Hex("#e4e9f0"), Hex("#dae1ea"), Hex("#f6f8fb"), Hex("#ffffff"), Hex("#e9eef4"), Hex("#c4d5ee"), Hex("#cfd7e2"), Hex("#bcc7d5"),
+        Hex("#0f1623"), Hex("#46505f"), Hex("#255fc0"), Hex("#c24a14"), Hex("#a83f10"), Hex("#ffffff"), Hex("#a63a0a"));
 
     public static Theme Current()
     {

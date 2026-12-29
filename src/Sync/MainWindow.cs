@@ -22,7 +22,7 @@ public sealed class MainWindow : Form
     /// <summary>The page being built, off screen. Render moves what changed onto <see cref="shown"/>.</summary>
     private Panel body = new();
     private string? drawnPage;
-    private readonly Button settingsNav;
+    private readonly FlatButton settingsNav;
     /// <summary>"1.0.0", without the commit hash .NET appends.</summary>
     private static string Version => Application.ProductVersion.Split('+')[0];
     private string page = Pages[0];
@@ -35,14 +35,15 @@ public sealed class MainWindow : Form
         Icon = Theme.Logo(SystemInformation.IconSize);
         Font = Theme.Body;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(860, 560);
-        MinimumSize = new Size(640, 420);
+        // Sized for the screen here: nothing else scales the window up at 125% or 150%.
+        ClientSize = LogicalToDeviceUnits(new Size(860, 560));
+        MinimumSize = LogicalToDeviceUnits(new Size(640, 420));
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = t.Panel;
         ForeColor = t.Text;
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 200));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, LogicalToDeviceUnits(200)));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 1));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
@@ -117,20 +118,30 @@ public sealed class MainWindow : Form
             // The rebuilt part gets keyboard focus back on the same checkbox or button.
             var focused = ActiveControl as ButtonBase;
             var text = focused?.Text;
+            var at = Buttons(shown).ToList().IndexOf(focused!);
             var scrolled = shown.VerticalScroll.Value;
             shown.SuspendLayout();
             foreach (var old in shown.Controls.Cast<Control>().Skip(same).ToList()) old.Dispose();
             shown.Controls.AddRange([.. body.Controls.Cast<Control>().Skip(same)]);
             shown.ResumeLayout();
             shown.AutoScrollPosition = new Point(0, samePage ? scrolled : 0);
-            if (focused is { IsDisposed: true }) shown.Controls.OfType<ButtonBase>().FirstOrDefault(c => c.Text == text)?.Focus();
+            if (focused is { IsDisposed: true })
+            {
+                // The one in the same place, since every account has a Hide; else by name, for when the ones above it changed.
+                var now = Buttons(shown).ToList();
+                var there = now.ElementAtOrDefault(at);
+                (there?.Text == text ? there : now.Find(b => b.Text == text) ?? there ?? now.LastOrDefault())?.Focus();
+            }
         }
         body.Dispose();
         if (samePage) return;
         drawnPage = title.Text = page;
-        foreach (Button button in nav.Controls) StyleNav(button);
-        StyleNav(settingsNav);
+        foreach (FlatButton button in nav.Controls) button.Selected = button.Text == page;
+        settingsNav.Selected = settingsNav.Text == page;
     }
+
+    private static IEnumerable<ButtonBase> Buttons(Control parent) =>
+        parent.Controls.Cast<Control>().SelectMany(c => c is ButtonBase b ? [b] : Buttons(c));
 
     /// <summary>How many controls from the top show the same thing. The ones on screen are read live, so a box just ticked counts as ticked.</summary>
     internal static int SameUpTo(Control.ControlCollection a, Control.ControlCollection b) =>
@@ -143,32 +154,15 @@ public sealed class MainWindow : Form
     private static bool? Checked(Control c) => (c as CheckBox)?.Checked ?? (c as RadioButton)?.Checked;
 
     // Made once and restyled on each Render, so a click never disposes the button it came from.
-    private Button NavButton(string name)
+    private FlatButton NavButton(string name)
     {
-        var button = new Button
+        var button = new FlatButton(t, ButtonLook.Nav, name, NavGlyphs[name])
         {
-            Text = name, TextAlign = ContentAlignment.MiddleLeft, Width = 200, Height = 36,
-            ImageAlign = ContentAlignment.MiddleLeft, TextImageRelation = TextImageRelation.ImageBeforeText,
-            Margin = Padding.Empty, Padding = new Padding(12, 0, 0, 0),
-            FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
+            Width = LogicalToDeviceUnits(200), Height = LogicalToDeviceUnits(40), Margin = Padding.Empty,
         };
-        button.FlatAppearance.BorderSize = 0;
-        button.FlatAppearance.MouseOverBackColor = t.NavSelected;
         // Teams are read fresh each time the page is opened.
         button.Click += (_, _) => { page = name; if (name is "Teams" or "Game accounts") _ = app.RefreshTeamsAsync(); Render(); };
         return button;
-    }
-
-    private void StyleNav(Button button)
-    {
-        var selected = button.Text == page;
-        button.Font = selected ? Theme.Strong : Theme.Body;
-        button.BackColor = selected ? t.NavSelected : t.Sidebar;
-        button.ForeColor = selected ? t.Text : t.TextMuted;
-        button.AccessibleDescription = selected ? "Current page" : null;
-        var old = button.Image;
-        button.Image = NavIcon(NavGlyphs[button.Text], button.ForeColor);
-        old?.Dispose();
     }
 
     // Segoe MDL2 Assets ships with Windows 10 and 11: Home, People, Game, Upload, History, Settings.
@@ -178,20 +172,9 @@ public sealed class MainWindow : Form
         ["Uploads"] = '', ["Activity"] = '', ["Settings"] = '',
     };
 
-    /// <summary>The page's icon in its text color, sized for the screen so it stays sharp when scaled.</summary>
-    private Bitmap NavIcon(char glyph, Color color)
-    {
-        var size = LogicalToDeviceUnits(24);
-        var bitmap = new Bitmap(size, size);
-        using var g = Graphics.FromImage(bitmap);
-        // Plain anti-aliasing: ClearType on a see-through bitmap leaves dark fringes.
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        using var font = new Font("Segoe MDL2 Assets", LogicalToDeviceUnits(16), GraphicsUnit.Pixel);
-        using var brush = new SolidBrush(color);
-        using var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        g.DrawString(glyph.ToString(), font, brush, new RectangleF(0, 0, size, size), center);
-        return bitmap;
-    }
+    // More from the same font, for the buttons.
+    private const char LinkGlyph = '\uE71B', CancelGlyph = '\uE711', DownloadGlyph = '\uE896', RefreshGlyph = '\uE72C',
+        FolderGlyph = '\uED25', HideGlyph = '\uED1A', ShowGlyph = '\uE890', SaveGlyph = '\uE74E', WebGlyph = '\uE774';
 
     private void Overview()
     {
@@ -205,14 +188,16 @@ public sealed class MainWindow : Form
         if (app.Linking)
         {
             Line("Keep this window open until you've approved it.");
-            LinkButton("Cancel linking", app.CancelLink);
+            PageButton("Cancel linking", CancelGlyph, app.CancelLink);
         }
-        else if (!app.IsLinked) LinkButton("Link to Raid Hub", () => _ = app.LinkAsync());
+        else if (!app.IsLinked) PageButton("Link to Raid Hub", LinkGlyph, () => _ = app.LinkAsync(), look: ButtonLook.Main);
         if (app.Updating) Line("Downloading the update. Keep this window open: Sync closes and reopens by itself.", top: 12);
         else if (app.NewVersion is not null)
         {
             Line($"Version {app.NewVersion} is out.", Theme.Strong, top: 12);
-            LinkButton("Update now", () => _ = app.UpdateAsync());
+            // One ember button per page: linking comes first.
+            PageButton("Update now", DownloadGlyph, () => _ = app.UpdateAsync(),
+                look: app.IsLinked || app.Linking ? ButtonLook.Main : ButtonLook.Plain);
         }
         if (app.UpdateNote is not null) Line(app.UpdateNote, color: t.EmberText, top: 8);
         body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
@@ -267,7 +252,7 @@ public sealed class MainWindow : Form
 
         if (app.TeamsFailed && app.Teams is not null)
             Line("Couldn't refresh. Showing the last list.", color: t.EmberText, top: 8);
-        if (!app.TeamsLoading) LinkButton("Refresh", () => _ = app.RefreshTeamsAsync(), top: 16);
+        if (!app.TeamsLoading) PageButton("Refresh", RefreshGlyph, () => _ = app.RefreshTeamsAsync(), top: 16);
     }
 
     private void Stat(TableLayoutPanel stats, string value, string label)
@@ -283,10 +268,7 @@ public sealed class MainWindow : Form
         Line(app.Folder is not null ? $"Game folder: {app.Folder}"
             : app.Settings.WowFolder is not null ? $"Game folder not available: {app.Settings.WowFolder}"
             : "World of Warcraft folder not found");
-        var choose = new Button { Text = "Choose game folder...", AutoSize = true, Margin = new Padding(0, 8, 0, 16) };
-        Plain(choose);
-        choose.Click += (_, _) => app.ChooseFolder(this);
-        body.Controls.Add(choose);
+        PageButton("Choose game folder...", FolderGlyph, () => app.ChooseFolder(this), top: 4, bottom: 12);
         if (app.Folder is null) return;
 
         body.Controls.Add(Rule());
@@ -300,14 +282,8 @@ public sealed class MainWindow : Form
 
         var hiddenAccounts = all?.Except(accounts ?? []).ToList() ?? [];
         if (hiddenAccounts.Count == 0) return;
-        var toggle = new Button
-        {
-            Text = $"{(showHidden ? "Hide" : "Show")} hidden accounts ({hiddenAccounts.Count})",
-            AutoSize = true, Margin = new Padding(0, 16, 0, 8),
-        };
-        Plain(toggle);
-        toggle.Click += (_, _) => { showHidden = !showHidden; Render(); };
-        body.Controls.Add(toggle);
+        PageButton($"{(showHidden ? "Hide" : "Show")} hidden accounts ({hiddenAccounts.Count})", showHidden ? HideGlyph : ShowGlyph,
+            () => { showHidden = !showHidden; Render(); }, top: 12);
         if (showHidden)
             foreach (var account in hiddenAccounts) AccountRow(account, hidden: true);
     }
@@ -321,19 +297,18 @@ public sealed class MainWindow : Form
     private void AccountRow(GameAccount account, bool hidden)
     {
         var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 6, 0, 0) };
-        if (hidden) row.Controls.Add(new Label { Text = account.Name, ForeColor = t.TextMuted, AutoSize = true, Margin = new Padding(0, 6, 8, 0) });
+        if (hidden) row.Controls.Add(new Label { Text = account.Name, ForeColor = t.TextMuted, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 4, 0) });
         else
         {
             var box = new CheckBox
             {
-                Text = account.Name, AutoSize = true, Margin = new Padding(0, 6, 8, 0),
+                Text = account.Name, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 4, 0),
                 Checked = app.Settings.Accounts.Contains(account.Name),
             };
             box.CheckedChanged += (_, _) => app.SetAccount(account.Name, box.Checked);
             row.Controls.Add(box);
         }
-        var button = new Button { Text = hidden ? "Unhide" : "Hide", AutoSize = true, Margin = Padding.Empty };
-        Plain(button);
+        var button = new FlatButton(t, ButtonLook.Quiet, hidden ? "Unhide" : "Hide", hidden ? ShowGlyph : HideGlyph) { Margin = Padding.Empty };
         button.Click += (_, _) => app.HideAccount(account.Name, !hidden);
         row.Controls.Add(button);
         body.Controls.Add(row);
@@ -380,7 +355,7 @@ public sealed class MainWindow : Form
                 body.Controls.Add(radio);
             }
         }
-        LinkButton("Write now", () => _ = app.WritePriorityAsync(asked: true), top: 8);
+        PageButton("Write now", SaveGlyph, () => _ = app.WritePriorityAsync(asked: true), top: 8, look: ButtonLook.Main);
     }
 
     private void Uploads()
@@ -443,7 +418,7 @@ public sealed class MainWindow : Form
         {
             Line("Linked to Raid Hub.", Theme.Strong);
             Line("Unlink removes the key from this computer. Remove the device on your Raid Hub profile too.", color: t.TextMuted);
-            LinkButton("Unlink", app.Unlink);
+            PageButton("Unlink", CancelGlyph, app.Unlink);
             body.Controls.Add(Rule());
         }
         Option("Start with Windows", TrayApp.StartsWithWindows, on => TrayApp.StartsWithWindows = on);
@@ -470,13 +445,13 @@ public sealed class MainWindow : Form
         body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
         body.Controls.Add(Rule());
 
-        LinkButton("Open Sync's data folder", () =>
+        PageButton("Open Sync's data folder", FolderGlyph, () =>
         {
             var folder = Path.GetDirectoryName(Settings.DefaultPath)!;
             Directory.CreateDirectory(folder);
             Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
         }, top: 16);
-        LinkButton("Open Raid Hub", () => Process.Start(new ProcessStartInfo(TrayApp.SiteUrl) { UseShellExecute = true }));
+        PageButton("Open Raid Hub", WebGlyph, () => Process.Start(new ProcessStartInfo(TrayApp.SiteUrl) { UseShellExecute = true }));
     }
 
     private void Option(string text, bool on, Action<bool> set)
@@ -486,10 +461,9 @@ public sealed class MainWindow : Form
         body.Controls.Add(box);
     }
 
-    private void LinkButton(string text, Action click, int top = 0)
+    private void PageButton(string text, char glyph, Action click, int top = 0, int bottom = 5, ButtonLook look = ButtonLook.Plain)
     {
-        var button = new Button { Text = text, AutoSize = true, Margin = new Padding(0, top, 0, 8) };
-        Plain(button);
+        var button = new FlatButton(t, look, text, glyph) { Margin = new Padding(0, top, 0, bottom) };
         button.Click += (_, _) => click();
         body.Controls.Add(button);
     }
@@ -505,14 +479,4 @@ public sealed class MainWindow : Form
     private Control Rule(bool vertical = false) => vertical
         ? new Panel { Dock = DockStyle.Fill, BackColor = t.Border, Margin = Padding.Empty }
         : new Panel { Height = 1, Width = 560, BackColor = t.Border, Margin = Padding.Empty };
-
-    private void Plain(Button button)
-    {
-        button.FlatStyle = FlatStyle.Flat;
-        button.BackColor = t.Panel;
-        button.ForeColor = t.Text;
-        button.Cursor = Cursors.Hand;
-        button.FlatAppearance.BorderColor = t.BorderStrong;
-        button.FlatAppearance.MouseOverBackColor = t.NavSelected;
-    }
 }
