@@ -26,6 +26,7 @@ public sealed class MainWindow : Form
     /// <summary>In the sidebar only while a newer version is out.</summary>
     private readonly FlatButton updateNav;
     private const string UpdatePageName = "Update available";
+    private const string Downloading = "Downloading the update. Keep this window open: Sync closes and reopens by itself.";
     private IEnumerable<FlatButton> NavButtons => nav.Controls.Cast<FlatButton>().Append(updateNav).Append(settingsNav);
     /// <summary>"1.0.0", without the commit hash .NET appends.</summary>
     private static string Version => Application.ProductVersion.Split('+')[0];
@@ -214,6 +215,8 @@ public sealed class MainWindow : Form
             PageButton("Cancel linking", CancelGlyph, app.CancelLink);
         }
         else if (!app.IsLinked) PageButton("Link to Raid Hub", LinkGlyph, () => _ = app.LinkAsync(), look: ButtonLook.Main);
+        // The tray menu can start it from any page, and closing the window would stop it.
+        if (app.Updating) Line(Downloading, top: 12);
         // With a version waiting, its own page says what went wrong.
         if (app.NewVersion is null && app.UpdateNote is not null) Line(app.UpdateNote, color: t.EmberText, top: 8);
         body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
@@ -237,7 +240,7 @@ public sealed class MainWindow : Form
     private void UpdatePage()
     {
         Line($"Version {app.NewVersion} is out. You have {Version}.", Theme.Strong, top: 4);
-        if (app.Updating) Line("Downloading the update. Keep this window open: Sync closes and reopens by itself.");
+        if (app.Updating) Line(Downloading);
         else
         {
             Line("Sync closes, installs it and reopens by itself.", color: t.TextMuted);
