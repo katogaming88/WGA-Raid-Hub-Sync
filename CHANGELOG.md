@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.1](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.13.0...v0.13.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* priority data messages no longer show a revision number ([#72](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/72)) ([e391eaa](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/e391eaaf650714c7b2733b6c7456576ec0a6fecb))
+
 ## [0.13.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.12.0...v0.13.0) (2026-12-29)
 
 
