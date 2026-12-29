@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.11.0...v0.12.0) (2026-12-29)
+
+
+### Features
+
+* new look for the sidebar and buttons, matching Raid Hub ([#67](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/67)) ([834cd22](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/834cd2258d7c8a85b4a9348ea5435e8eae8e4396))
+
 ## [0.11.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.10.1...v0.11.0) (2026-12-28)
 
 
