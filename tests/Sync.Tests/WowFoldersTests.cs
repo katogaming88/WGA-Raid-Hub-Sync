@@ -155,6 +155,28 @@ public sealed class WowFoldersTests : IDisposable
     }
 
     [Fact]
+    public void FocusComesBackToTheSameButtonOrNone()
+    {
+        static Button B(string text, string? tag = null) => new() { Text = text, Tag = tag };
+
+        // Every account has a Hide: the one in the same place, not the first.
+        Button[] hides = [B("Hide"), B("Hide")];
+        Assert.Same(hides[1], MainWindow.Again(B("Hide"), 1, hides));
+        // Things above it came or went.
+        Button[] moved = [B("Choose game folder..."), B("Hide")];
+        Assert.Same(moved[1], MainWindow.Again(B("Hide"), 0, moved));
+        // Its name changes when pressed.
+        Button[] toggled = [B("Hide hidden accounts (1)", "hidden accounts")];
+        Assert.Same(toggled[0], MainWindow.Again(B("Show hidden accounts (1)", "hidden accounts"), 0, toggled));
+        // Refresh is gone while teams load. Its neighbor must not take its place: the next Space would press it.
+        Assert.Null(MainWindow.Again(B("Refresh"), 0, [B("Write now")]));
+        // A radio ticks itself on focus, so a team's box must never hand over to its radio.
+        using var box = new CheckBox { Text = "Phoenix", Tag = 1L };
+        using var radio = new RadioButton { Text = "Phoenix", Tag = 1L };
+        Assert.Null(MainWindow.Again(box, 0, [radio]));
+    }
+
+    [Fact]
     public void TheWindowUsesTheSitesFont()
     {
         // Falling back to Segoe UI is silent, so a missing or renamed font file would go unnoticed.
