@@ -447,8 +447,8 @@ public sealed class TrayApp : ApplicationContext
 
     internal static string Describe(DataWriteResult result, string team) => result.Outcome switch
     {
-        DataWrite.Written => $"Wrote priority data for {team} (revision {result.Revision}). It loads at your next login or /reload.",
-        DataWrite.Unchanged => $"Priority data for {team} is already up to date (revision {result.Revision}).",
+        DataWrite.Written => $"Wrote priority data for {team}. It loads at your next login or /reload.",
+        DataWrite.Unchanged => $"Priority data for {team} is already up to date.",
         DataWrite.Foreign => $"{result.Detail} wasn't made by Sync, so it was left alone. Move or delete it, then press Write now.",
         DataWrite.UnknownFormat => "This version of Sync can't read Raid Hub's priority data. Update Sync.",
         _ => $"Couldn't write priority data ({result.Detail}). Your in-game priority data hasn't changed.",

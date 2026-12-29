@@ -297,9 +297,8 @@ public sealed class DataAddonTests : IDisposable
     [Fact]
     public void WhatTheOfficerIsToldReadsInPlainWords()
     {
-        Assert.Contains("revision 3", TrayApp.Describe(new(DataWrite.Written, 3), "Phoenix"));
-        Assert.Contains("next login or /reload", TrayApp.Describe(new(DataWrite.Written, 3), "Phoenix"));
-        Assert.Contains("already up to date", TrayApp.Describe(new(DataWrite.Unchanged, 3), "Phoenix"));
+        Assert.Equal("Wrote priority data for Phoenix. It loads at your next login or /reload.", TrayApp.Describe(new(DataWrite.Written, 3), "Phoenix"));
+        Assert.Equal("Priority data for Phoenix is already up to date.", TrayApp.Describe(new(DataWrite.Unchanged, 3), "Phoenix"));
         Assert.Contains(@"C:\x\Data.lua", TrayApp.Describe(new(DataWrite.Foreign, 0, @"C:\x\Data.lua"), "Phoenix"));
         Assert.Contains("Update Sync", TrayApp.Describe(new(DataWrite.UnknownFormat), "Phoenix"));
         Assert.Contains("hasn't changed", TrayApp.Describe(new(DataWrite.Failed, 0, "disk full"), "Phoenix"));
