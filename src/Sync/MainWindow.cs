@@ -23,6 +23,11 @@ public sealed class MainWindow : Form
     private Panel body = new();
     private string? drawnPage;
     private readonly FlatButton settingsNav;
+    /// <summary>In the sidebar only while a newer version is out.</summary>
+    private readonly FlatButton updateNav;
+    private const string UpdatePageName = "Update available";
+    private const string Downloading = "Downloading the update. Keep this window open: Sync closes and reopens by itself.";
+    private IEnumerable<FlatButton> NavButtons => nav.Controls.Cast<FlatButton>().Append(updateNav).Append(settingsNav);
     /// <summary>"1.0.0", without the commit hash .NET appends.</summary>
     private static string Version => Application.ProductVersion.Split('+')[0];
     private string page = Pages[0];
@@ -31,6 +36,8 @@ public sealed class MainWindow : Form
     {
         this.app = app;
         settingsNav = NavButton("Settings");
+        updateNav = NavButton(UpdatePageName);
+        updateNav.ForeColor = t.EmberText;
         Text = "WGA Raid Hub Sync";
         Icon = Theme.Logo(SystemInformation.IconSize);
         Font = Theme.Body;
@@ -65,6 +72,9 @@ public sealed class MainWindow : Form
             AutoSize = true, Margin = new Padding(0, 3, 0, 0),
         });
         sidebar.Controls.Add(brand);
+        // Added before Settings so it docks above it.
+        updateNav.Dock = DockStyle.Bottom;
+        sidebar.Controls.Add(updateNav);
         // Settings sits alone at the foot of the sidebar, apart from the pages about syncing.
         settingsNav.Dock = DockStyle.Bottom;
         sidebar.Controls.Add(settingsNav);
@@ -100,6 +110,8 @@ public sealed class MainWindow : Form
 
     private void Render()
     {
+        updateNav.Visible = app.NewVersion is not null;
+        if (app.NewVersion is null && page == UpdatePageName) page = Pages[0]; // Withdrawn while its page was open.
         body = new Panel { ForeColor = t.Text }; // The window's own color, so what inherits it compares equal.
         switch (page)
         {
@@ -109,6 +121,7 @@ public sealed class MainWindow : Form
             case "Uploads": Uploads(); break;
             case "Activity": Activity(); break;
             case "Settings": SettingsPage(); break;
+            case UpdatePageName: UpdatePage(); break;
         }
 
         // Most redraws are background work with nothing new for this page. Whatever is the same stays on screen
@@ -131,7 +144,7 @@ public sealed class MainWindow : Form
             {
                 // Gone altogether (Refresh while it loads): back to this page's sidebar item. Never to a neighbor,
                 // which the next Space would press, or which ticks itself on focus as a radio button does.
-                (Again(focused, at, Buttons(shown).ToList()) ?? nav.Controls.Cast<Control>().Append(settingsNav).First(b => b.Text == page)).Focus();
+                (Again(focused, at, Buttons(shown).ToList()) ?? NavButtons.First(b => b.Text == page)).Focus();
             }
             // The first look at a new control makes Windows Forms hide the keyboard's ring in the whole window.
             if (keyboard) Theme.ShowFocus(Handle);
@@ -139,8 +152,7 @@ public sealed class MainWindow : Form
         body.Dispose();
         if (samePage) return;
         drawnPage = title.Text = page;
-        foreach (FlatButton button in nav.Controls) button.Selected = button.Text == page;
-        settingsNav.Selected = settingsNav.Text == page;
+        foreach (var button in NavButtons) button.Selected = button.Text == page;
     }
 
     /// <summary>The rebuilt version of a button, box or radio: the one in the same place, since every account has a Hide, else the first like it.</summary>
@@ -181,6 +193,7 @@ public sealed class MainWindow : Form
     {
         ["Overview"] = '', ["Teams"] = '', ["Game accounts"] = '',
         ["Uploads"] = '', ["Activity"] = '', ["Settings"] = '',
+        [UpdatePageName] = DownloadGlyph,
     };
 
     // More from the same font, for the buttons.
@@ -202,15 +215,10 @@ public sealed class MainWindow : Form
             PageButton("Cancel linking", CancelGlyph, app.CancelLink);
         }
         else if (!app.IsLinked) PageButton("Link to Raid Hub", LinkGlyph, () => _ = app.LinkAsync(), look: ButtonLook.Main);
-        if (app.Updating) Line("Downloading the update. Keep this window open: Sync closes and reopens by itself.", top: 12);
-        else if (app.NewVersion is not null)
-        {
-            Line($"Version {app.NewVersion} is out.", Theme.Strong, top: 12);
-            // One ember button per page: linking comes first.
-            PageButton("Update now", DownloadGlyph, () => _ = app.UpdateAsync(),
-                look: app.IsLinked || app.Linking ? ButtonLook.Main : ButtonLook.Plain);
-        }
-        if (app.UpdateNote is not null) Line(app.UpdateNote, color: t.EmberText, top: 8);
+        // The tray menu can start it from any page, and closing the window would stop it.
+        if (app.Updating) Line(Downloading, top: 12);
+        // With a version waiting, its own page says what went wrong.
+        if (app.NewVersion is null && app.UpdateNote is not null) Line(app.UpdateNote, color: t.EmberText, top: 8);
         body.Controls.Add(new Panel { Height = 12, Width = 1, Margin = Padding.Empty });
         body.Controls.Add(Rule());
 
@@ -227,6 +235,18 @@ public sealed class MainWindow : Form
         if (needs.Count == 0) return; // Nothing to flag: no heading over an empty list.
         Line("Needs a look", Theme.Strong, top: 16);
         foreach (var item in needs) Line(item, color: t.EmberText);
+    }
+
+    private void UpdatePage()
+    {
+        Line($"Version {app.NewVersion} is out. You have {Version}.", Theme.Strong, top: 4);
+        if (app.Updating) Line(Downloading);
+        else
+        {
+            Line("Sync closes, installs it and reopens by itself.", color: t.TextMuted);
+            PageButton("Update now", DownloadGlyph, () => _ = app.UpdateAsync(), top: 4, look: ButtonLook.Main);
+        }
+        if (app.UpdateNote is not null) Line(app.UpdateNote, color: t.EmberText, top: 8);
     }
 
     private void Teams()

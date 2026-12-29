@@ -108,7 +108,7 @@ public sealed class FlatButton : Button
         var left = nav ? Px(18) : face.Left + Pad;
         var top = face.Top + (down ? Px(1) : 0);
         using (var icons = new Font("Segoe MDL2 Assets", IconSize, GraphicsUnit.Pixel))
-        using (var brush = new SolidBrush(nav ? Selected ? t.Brand : t.TextMuted : ForeColor))
+        using (var brush = new SolidBrush(Selected ? t.Brand : nav && ForeColor == t.Text ? t.TextMuted : ForeColor))
         using (var center = new StringFormat(StringFormatFlags.NoClip) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
         {
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
@@ -122,7 +122,7 @@ public sealed class FlatButton : Button
             }
         }
         TextRenderer.DrawText(g, Text, Font,
-            new Rectangle(left + IconSize + Gap, top, Width, face.Height), ForeColor,
+            new Rectangle(left + IconSize + Gap, top, Width, face.Height), Selected ? t.Text : ForeColor,
             TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
 
         // Windows shows focus only once the keyboard is used, so a mouse click leaves no ring behind.

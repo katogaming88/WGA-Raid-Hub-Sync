@@ -22,6 +22,7 @@ public class ThemeTests
         {
             (t.ButtonText, t.Button), (t.ButtonText, t.ButtonHover), (t.Text, t.Raised), (t.Text, t.Hover),
             (t.Text, t.Sidebar), (t.Text, t.NavSelected), (t.Brand, t.Panel), (t.Brand, t.Hover),
+            (t.EmberText, t.Sidebar), (t.EmberText, t.Hover),
         })
             Assert.True(Contrast(text, behind) >= 4.5, $"{text} on {behind}: {Contrast(text, behind):0.00}");
         foreach (var behind in new[] { t.Sidebar, t.NavSelected, t.Panel })
