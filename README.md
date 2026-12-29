@@ -72,11 +72,9 @@ It works alongside two other pieces:
 |---|---|
 | [WGA Raid Hub](https://github.com/katogaming88/WGA-Raid-Hub) | The website and its database |
 | [WGA Raid Hub Addon](https://github.com/katogaming88/RCLootCouncil_PriorityLoot) | The in-game addon every raider installs |
-| WGA Raid Hub Sync (this repo) | Run by team officers, at least one per team |
+| WGA Raid Hub Sync (this repo) | Run by every team officer |
 
-Raiders only install the addon. Any loot officer on a team can run Sync. One
-officer is enough, because the addon shares the team's weekly data with
-guildmates.
+Raiders only install the addon. Every officer on a team runs Sync.
 
 ## Status
 
