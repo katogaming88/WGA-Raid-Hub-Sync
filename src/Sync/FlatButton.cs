@@ -12,9 +12,13 @@ public enum ButtonLook { Main, Plain, Quiet, Nav }
 /// </summary>
 public sealed class FlatButton : Button
 {
+    /// <summary>The crossed eye is drawn here, eye plus line: the font's own isn't on Microsoft's list, so Windows 10 may lack it.</summary>
+    public const char Eye = '\uE890', CrossedEye = '\0';
+
     private readonly Theme t;
     private readonly ButtonLook look;
     private readonly string glyph;
+    private readonly bool crossed;
     private bool over, down;
     private bool selected;
 
@@ -22,7 +26,8 @@ public sealed class FlatButton : Button
     {
         t = theme;
         this.look = look;
-        this.glyph = glyph.ToString();
+        crossed = glyph == CrossedEye;
+        this.glyph = (crossed ? Eye : glyph).ToString();
         Text = text;
         Cursor = Cursors.Hand;
         Font = look == ButtonLook.Main ? Theme.Strong : Theme.Body;
@@ -108,6 +113,13 @@ public sealed class FlatButton : Button
         {
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             g.DrawString(glyph, icons, brush, new RectangleF(left, top + Px(1), IconSize, face.Height), center);
+            if (crossed)
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using var line = new Pen(brush, Px(1) * 1.4f);
+                var y = top + (face.Height - IconSize) / 2;
+                g.DrawLine(line, left + Px(2), y + Px(2), left + IconSize - Px(2), y + IconSize - Px(2));
+            }
         }
         TextRenderer.DrawText(g, Text, Font,
             new Rectangle(left + IconSize + Gap, top, Width, face.Height), ForeColor,

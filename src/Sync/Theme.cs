@@ -77,6 +77,22 @@ public sealed record Theme(
     [DllImport("gdi32.dll")]
     private static extern IntPtr AddFontMemResourceEx(IntPtr data, uint length, IntPtr reserved, ref uint added);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
+
+    /// <summary>Whether the window shows keyboard focus: Windows hides it until the keyboard is used. Asking changes nothing.</summary>
+    public static bool ShowsFocus(IntPtr window)
+    {
+        const int queryUiState = 0x129, hideFocus = 1;
+        return ((int)SendMessage(window, queryUiState, 0, 0) & hideFocus) == 0;
+    }
+
+    public static void ShowFocus(IntPtr window)
+    {
+        const int changeUiState = 0x127, clear = 2, hideFocus = 1;
+        _ = SendMessage(window, changeUiState, (hideFocus << 16) | clear, 0);
+    }
+
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 

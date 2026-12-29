@@ -37,6 +37,8 @@ public sealed class MainWindow : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         // Sized for the screen here: nothing else scales the window up at 125% or 150%.
         ClientSize = LogicalToDeviceUnits(new Size(860, 560));
+        // At 200% that can be taller than the screen.
+        Height = Math.Min(Height, Screen.PrimaryScreen?.WorkingArea.Height ?? Height);
         MinimumSize = LogicalToDeviceUnits(new Size(640, 420));
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = t.Panel;
@@ -75,7 +77,7 @@ public sealed class MainWindow : Form
         layout.Controls.Add(sidebar, 0, 0);
         layout.Controls.Add(Rule(vertical: true), 1, 0);
 
-        var header = new Panel { Dock = DockStyle.Top, Height = 64, Padding = new Padding(24, 16, 16, 0) };
+        var header = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(64), Padding = new Padding(24, 16, 16, 0) };
         title.Dock = DockStyle.Fill; // Docked, so the header's padding lines it up with the page below.
         title.Padding = new Padding(3, 3, 0, 0);
         header.Controls.Add(title);
@@ -117,8 +119,8 @@ public sealed class MainWindow : Form
         {
             // The rebuilt part gets keyboard focus back on the same checkbox or button.
             var focused = ActiveControl as ButtonBase;
-            var text = focused?.Text;
             var at = Buttons(shown).ToList().IndexOf(focused!);
+            var keyboard = Theme.ShowsFocus(Handle);
             var scrolled = shown.VerticalScroll.Value;
             shown.SuspendLayout();
             foreach (var old in shown.Controls.Cast<Control>().Skip(same).ToList()) old.Dispose();
@@ -127,17 +129,26 @@ public sealed class MainWindow : Form
             shown.AutoScrollPosition = new Point(0, samePage ? scrolled : 0);
             if (focused is { IsDisposed: true })
             {
-                // The one in the same place, since every account has a Hide; else by name, for when the ones above it changed.
-                var now = Buttons(shown).ToList();
-                var there = now.ElementAtOrDefault(at);
-                (there?.Text == text ? there : now.Find(b => b.Text == text) ?? there ?? now.LastOrDefault())?.Focus();
+                // Gone altogether (Refresh while it loads): back to this page's sidebar item. Never to a neighbor,
+                // which the next Space would press, or which ticks itself on focus as a radio button does.
+                (Again(focused, at, Buttons(shown).ToList()) ?? nav.Controls.Cast<Control>().Append(settingsNav).First(b => b.Text == page)).Focus();
             }
+            // The first look at a new control makes Windows Forms hide the keyboard's ring in the whole window.
+            if (keyboard) Theme.ShowFocus(Handle);
         }
         body.Dispose();
         if (samePage) return;
         drawnPage = title.Text = page;
         foreach (FlatButton button in nav.Controls) button.Selected = button.Text == page;
         settingsNav.Selected = settingsNav.Text == page;
+    }
+
+    /// <summary>The rebuilt version of a button, box or radio: the one in the same place, since every account has a Hide, else the first like it.</summary>
+    internal static ButtonBase? Again(ButtonBase old, int at, IReadOnlyList<ButtonBase> now)
+    {
+        // A tag names it where the text doesn't: a team's id, or the button that reads Show and then Hide.
+        bool Like(ButtonBase? b) => b?.GetType() == old.GetType() && Equals(b.Tag, old.Tag) && (old.Tag is not null || b.Text == old.Text);
+        return Like(now.ElementAtOrDefault(at)) ? now[at] : now.FirstOrDefault(Like);
     }
 
     private static IEnumerable<ButtonBase> Buttons(Control parent) =>
@@ -174,7 +185,7 @@ public sealed class MainWindow : Form
 
     // More from the same font, for the buttons.
     private const char LinkGlyph = '\uE71B', CancelGlyph = '\uE711', DownloadGlyph = '\uE896', RefreshGlyph = '\uE72C',
-        FolderGlyph = '\uED25', HideGlyph = '\uED1A', ShowGlyph = '\uE890', SaveGlyph = '\uE74E', WebGlyph = '\uE774';
+        FolderGlyph = '\uED25', HideGlyph = FlatButton.CrossedEye, ShowGlyph = FlatButton.Eye, SaveGlyph = '\uE74E', WebGlyph = '\uE774';
 
     private void Overview()
     {
@@ -283,7 +294,7 @@ public sealed class MainWindow : Form
         var hiddenAccounts = all?.Except(accounts ?? []).ToList() ?? [];
         if (hiddenAccounts.Count == 0) return;
         PageButton($"{(showHidden ? "Hide" : "Show")} hidden accounts ({hiddenAccounts.Count})", showHidden ? HideGlyph : ShowGlyph,
-            () => { showHidden = !showHidden; Render(); }, top: 12);
+            () => { showHidden = !showHidden; Render(); }, top: 12, tag: "hidden accounts");
         if (showHidden)
             foreach (var account in hiddenAccounts) AccountRow(account, hidden: true);
     }
@@ -461,9 +472,10 @@ public sealed class MainWindow : Form
         body.Controls.Add(box);
     }
 
-    private void PageButton(string text, char glyph, Action click, int top = 0, int bottom = 5, ButtonLook look = ButtonLook.Plain)
+    private void PageButton(string text, char glyph, Action click, int top = 0, int bottom = 5,
+        ButtonLook look = ButtonLook.Plain, string? tag = null)
     {
-        var button = new FlatButton(t, look, text, glyph) { Margin = new Padding(0, top, 0, bottom) };
+        var button = new FlatButton(t, look, text, glyph) { Margin = new Padding(0, top, 0, bottom), Tag = tag };
         button.Click += (_, _) => click();
         body.Controls.Add(button);
     }
