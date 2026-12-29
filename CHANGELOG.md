@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.12.0...v0.13.0) (2026-12-29)
+
+
+### Features
+
+* a waiting update shows as its own sidebar item ([#69](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/69)) ([9d3b48c](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/9d3b48c430ae81e184031c9aeae95b81b6852ceb))
+
 ## [0.12.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.11.0...v0.12.0) (2026-12-29)
 
 
