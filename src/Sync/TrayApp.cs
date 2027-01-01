@@ -11,10 +11,8 @@ namespace Sync;
 /// </summary>
 public sealed class TrayApp : ApplicationContext
 {
-    public const string SiteUrl = "https://katogaming88.github.io/WGA-Raid-Hub/";
-    // The new app's link page lives here until cutover; switch to https://wgaraidhub.com then.
     // Overridable so a developer can point Sync at a local site.
-    private static string AppUrl => Environment.GetEnvironmentVariable("WGA_SYNC_SITE_URL") ?? "https://wga-raid-hub-app.pages.dev";
+    public static string SiteUrl => Environment.GetEnvironmentVariable("WGA_SYNC_SITE_URL") ?? "https://wgaraidhub.com";
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunValue = "WGA Raid Hub Sync";
 
@@ -215,7 +213,7 @@ public sealed class TrayApp : ApplicationContext
         {
             using var catcher = new LoopbackCatcher();
             var verifier = Link.NewVerifier();
-            var url = Link.PageUrl(AppUrl, Environment.MachineName, "Windows", Link.Challenge(verifier), catcher.Port);
+            var url = Link.PageUrl(SiteUrl, Environment.MachineName, "Windows", Link.Challenge(verifier), catcher.Port);
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             var answer = await catcher.WaitAsync(cts.Token);
             if (answer.Code is null) LinkNote = "Link cancelled.";
