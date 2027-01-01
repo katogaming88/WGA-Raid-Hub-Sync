@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.13.1...v1.0.0) (2027-01-01)
+
+
+### Bug Fixes
+
+* Open Raid Hub and linking go to wgaraidhub.com ([#74](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/74)) ([17eac25](https://github.com/katogaming88/WGA-Raid-Hub-Sync/commit/17eac2524439182b4169d1496fc975c9a7059aa7))
+
 ## [0.13.1](https://github.com/katogaming88/WGA-Raid-Hub-Sync/compare/v0.13.0...v0.13.1) (2026-12-29)
 
 
